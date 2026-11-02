@@ -258,7 +258,7 @@ model Resource {
   id                  String          @id @default(uuid()) @db.Uuid
   title               String
   previewText         String          @map("preview_text")
-  thumbnailObjectKey  String          @map("thumbnail_object_key")
+  thumbnailObjectKey  String?         @map("thumbnail_object_key")
   sourceLabel         String          @map("source_label")
   tags                String[]
   fileObjectKey       String          @map("file_object_key")

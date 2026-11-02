@@ -83,39 +83,38 @@ export function ResourceForm({
       const hasFile = file instanceof File && file.size > 0;
       const hasThumb = thumbnail instanceof File && thumbnail.size > 0;
 
-      if (!isEdit) {
-        if (!hasFile) {
-          return { error: "A file is required." };
-        }
-        if (!hasThumb) {
-          return { error: "A thumbnail is required." };
-        }
-      } else if (hasFile !== hasThumb) {
-        return { error: "Upload both a replacement file and thumbnail, or neither." };
+      if (!isEdit && !hasFile) {
+        return { error: "A file is required." };
+      }
+      if (isEdit && hasThumb && !hasFile) {
+        return { error: "Choose a replacement file to change the thumbnail." };
       }
 
-      if (hasFile && hasThumb && file instanceof File && thumbnail instanceof File) {
+      if (hasFile && file instanceof File) {
+        const thumbFile = hasThumb && thumbnail instanceof File ? thumbnail : null;
         try {
-          const slots = await mintAction(file.type, thumbnail.type);
+          const slots = await mintAction(file.type, thumbFile?.type ?? "");
           const [filePut, thumbPut] = await Promise.all([
             fetch(slots.filePutUrl, {
               method: "PUT",
               body: file,
               headers: { "Content-Type": file.type || "application/octet-stream" },
             }),
-            fetch(slots.thumbPutUrl, {
-              method: "PUT",
-              body: thumbnail,
-              headers: { "Content-Type": thumbnail.type || "application/octet-stream" },
-            }),
+            thumbFile
+              ? fetch(slots.thumbPutUrl, {
+                  method: "PUT",
+                  body: thumbFile,
+                  headers: { "Content-Type": thumbFile.type || "application/octet-stream" },
+                })
+              : null,
           ]);
-          if (!filePut.ok || !thumbPut.ok) {
+          if (!filePut.ok || (thumbPut && !thumbPut.ok)) {
             return { error: "Upload did not complete." };
           }
           formData.set("ingestId", slots.ingestId);
           formData.set("fileMimeType", file.type);
           formData.set("fileSizeBytes", String(file.size));
-          formData.set("thumbMimeType", thumbnail.type);
+          formData.set("thumbMimeType", thumbFile?.type ?? "");
         } catch {
           const message = isEdit
             ? "Could not save this resource."
@@ -217,14 +216,21 @@ export function ResourceForm({
         />
       </div>
       <div className={formFieldClassName}>
-        <Label htmlFor="thumbnail">{isEdit ? "Replacement thumbnail (optional)" : "Thumbnail"}</Label>
+        <Label htmlFor="thumbnail">
+          {isEdit ? "Replacement thumbnail (optional)" : "Thumbnail (optional)"}
+        </Label>
         <Input
           accept="image/jpeg,image/png"
+          aria-describedby="thumbnail-hint"
           id="thumbnail"
           name="thumbnail"
-          required={!isEdit}
           type="file"
         />
+        <p className="mt-1 text-sm text-muted-foreground" id="thumbnail-hint">
+          {isEdit
+            ? "Goes with a replacement file. Without one, the current thumbnail stays."
+            : "Without one, members see the file-type icon, such as PDF."}
+        </p>
       </div>
       {error ? (
         <p className="text-sm text-destructive lg:col-span-2" role="alert">

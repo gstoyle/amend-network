@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { PageHeader } from "@/components/page-header";
+import { ResourceThumb } from "@/components/resource-card";
 import { ResourceVideo } from "@/components/resource-video";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -78,14 +79,11 @@ export default async function MemberResourceDetailPage({
           {resource.fileMimeType === "video/mp4" && resource.playbackHref ? (
             <ResourceVideo src={resource.playbackHref} />
           ) : (
-            <div className={cn(cardClassName, "overflow-hidden")}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                alt=""
-                className="aspect-video w-full object-cover"
-                src={resource.thumbnailHref}
-              />
-            </div>
+            <ResourceThumb
+              format={resource.formatLabel}
+              size="hero"
+              thumbnailHref={resource.thumbnailHref}
+            />
           )}
         </div>
         <aside className={cn(cardClassName, "flex flex-col gap-4 p-4 lg:col-span-4")}>

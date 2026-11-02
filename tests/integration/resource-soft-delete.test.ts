@@ -61,10 +61,10 @@ describe("admin resource soft-delete (US7 / FR-017)", () => {
         select: { fileObjectKey: true, thumbnailObjectKey: true },
       });
       await Promise.all(
-        rows.flatMap((row) => [
-          deleteObject(row.fileObjectKey).catch(() => undefined),
-          deleteObject(row.thumbnailObjectKey).catch(() => undefined),
-        ]),
+        rows
+          .flatMap((row) => [row.fileObjectKey, row.thumbnailObjectKey])
+          .filter((key): key is string => key !== null)
+          .map((key) => deleteObject(key).catch(() => undefined)),
       );
       await migrator.resource.deleteMany({ where: { id: { in: createdIds } } });
       createdIds.length = 0;
@@ -81,7 +81,7 @@ describe("admin resource soft-delete (US7 / FR-017)", () => {
     createdIds.push(created.id);
     const before = await migrator.resource.findUnique({ where: { id: created.id } });
     const fileBytes = await getObjectBytes(before!.fileObjectKey);
-    const thumbBytes = await getObjectBytes(before!.thumbnailObjectKey);
+    const thumbBytes = await getObjectBytes(before!.thumbnailObjectKey!);
     expect(fileBytes).not.toBeNull();
     expect(thumbBytes).not.toBeNull();
 
@@ -99,7 +99,7 @@ describe("admin resource soft-delete (US7 / FR-017)", () => {
     const after = await migrator.resource.findUnique({ where: { id: created.id } });
     expect(after?.deletedAt).toBeInstanceOf(Date);
     expect(await getObjectBytes(after!.fileObjectKey)).toEqual(fileBytes);
-    expect(await getObjectBytes(after!.thumbnailObjectKey)).toEqual(thumbBytes);
+    expect(await getObjectBytes(after!.thumbnailObjectKey!)).toEqual(thumbBytes);
 
     const audit = await migrator.auditLog.findMany({
       where: { action: "resource_deleted", entityId: created.id, userAgent: USER_AGENT },

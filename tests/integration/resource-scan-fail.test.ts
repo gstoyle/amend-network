@@ -123,10 +123,10 @@ describe("resource scan-fail ingest (US4)", () => {
         select: { fileObjectKey: true, thumbnailObjectKey: true },
       });
       await Promise.all(
-        rows.flatMap((row) => [
-          deleteObject(row.fileObjectKey).catch(() => undefined),
-          deleteObject(row.thumbnailObjectKey).catch(() => undefined),
-        ]),
+        rows
+          .flatMap((row) => [row.fileObjectKey, row.thumbnailObjectKey])
+          .filter((key): key is string => key !== null)
+          .map((key) => deleteObject(key).catch(() => undefined)),
       );
       await migrator.resource.deleteMany({ where: { id: { in: createdIds } } });
       createdIds.length = 0;
@@ -169,7 +169,7 @@ describe("resource scan-fail ingest (US4)", () => {
     const live = await migrator.resource.findUnique({ where: { id: published.result.id } });
     expect(live).not.toBeNull();
     const liveFile = live!.fileObjectKey;
-    const liveThumb = live!.thumbnailObjectKey;
+    const liveThumb = live!.thumbnailObjectKey!;
     expect(await getObjectBytes(liveFile)).not.toBeNull();
     expect(await getObjectBytes(liveThumb)).not.toBeNull();
 

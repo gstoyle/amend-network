@@ -93,7 +93,8 @@ export type MemberResource = {
   folderName: string | null;
   folderSlug: string | null;
   updatedAt: Date;
-  thumbnailHref: string;
+  /** Null when no thumbnail was uploaded; the format icon shows instead. */
+  thumbnailHref: string | null;
   fileMimeType: string;
   playbackHref: string | null;
   formatLabel: ResourceFormat | null;
@@ -175,6 +176,7 @@ function toMemberResource(row: {
   folderId: string | null;
   folder: { name: string; slug: string } | null;
   updatedAt: Date;
+  thumbnailObjectKey: string | null;
   fileMimeType: string;
   fileSizeBytes: bigint;
   visibility: string[];
@@ -190,7 +192,7 @@ function toMemberResource(row: {
     folderName: row.folder?.name ?? null,
     folderSlug: row.folder?.slug ?? null,
     updatedAt: row.updatedAt,
-    thumbnailHref: `/app/resources/${row.id}/thumbnail`,
+    thumbnailHref: row.thumbnailObjectKey ? `/app/resources/${row.id}/thumbnail` : null,
     fileMimeType: row.fileMimeType,
     playbackHref: isVideo ? `/app/resources/${row.id}/file` : null,
     formatLabel: resourceFormatLabel(row.fileMimeType),
@@ -317,7 +319,7 @@ export async function grantThumbnail(
   const claims = authorizeMember(session, options);
   const { rows } = await loadLiveVisible(claims, { id });
   const row = rows[0];
-  if (!row) {
+  if (!row?.thumbnailObjectKey) {
     return null;
   }
   return presignGet(row.thumbnailObjectKey, THUMBNAIL_EXPIRES_SECONDS);

@@ -10,6 +10,7 @@ import {
   mintIngestSlots,
   publishResource,
 } from "@/lib/resources/publish";
+import { getResource, grantThumbnail } from "@/lib/resources/list";
 import { putObject } from "@/lib/storage/client";
 import { claimsFor } from "@/tests/helpers/prd-matrix";
 
@@ -44,10 +45,14 @@ async function uploadAndPublish(input: {
   fileMimeType?: string;
   fileSizeBytes?: number;
   fileBody?: Buffer;
+  withThumb?: boolean;
 }) {
+  const withThumb = input.withThumb ?? true;
   const slots = await mintIngestSlots(adminSession());
   await putObject(slots.fileKey, input.fileBody ?? MINIMAL_PDF, "application/pdf");
-  await putObject(slots.thumbKey, MINIMAL_PNG, "image/png");
+  if (withThumb) {
+    await putObject(slots.thumbKey, MINIMAL_PNG, "image/png");
+  }
   return publishResource(adminSession(), {
     ingestId: slots.ingestId,
     title: input.title,
@@ -57,7 +62,7 @@ async function uploadAndPublish(input: {
     visibility: input.visibility,
     fileMimeType: input.fileMimeType ?? "application/pdf",
     fileSizeBytes: input.fileSizeBytes ?? MINIMAL_PDF.length,
-    thumbMimeType: "image/png",
+    thumbMimeType: withThumb ? "image/png" : "",
     ip: IP,
     userAgent: USER_AGENT,
   });
@@ -94,6 +99,27 @@ describe("admin resource publish (US1)", () => {
       where: { action: "resource_created", entityId: result.id, userAgent: USER_AGENT },
     });
     expect(audit).toHaveLength(1);
+  });
+
+  it("publishes without a thumbnail so members get the format icon and no thumbnail grant", async () => {
+    const title = `${MARKER}-nothumb`;
+    const result = await uploadAndPublish({
+      title,
+      visibility: ["all_authenticated"],
+      withThumb: false,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    createdIds.push(result.id);
+    const row = await migrator.resource.findUnique({ where: { id: result.id } });
+    expect(row?.thumbnailObjectKey).toBeNull();
+
+    const member = await getResource(claimsFor("pathways"), result.id);
+    expect(member?.thumbnailHref).toBeNull();
+    expect(member?.formatLabel).toBe("PDF");
+    expect(await grantThumbnail(claimsFor("pathways"), result.id)).toBeNull();
   });
 
   it("rejects missing title, overlong preview, too many tags, and disallowed MIME with no row", async () => {

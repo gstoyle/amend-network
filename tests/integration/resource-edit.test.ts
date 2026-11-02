@@ -71,10 +71,10 @@ describe("admin resource edit and replace (US6 / FR-016)", () => {
         select: { fileObjectKey: true, thumbnailObjectKey: true },
       });
       await Promise.all(
-        rows.flatMap((row) => [
-          deleteObject(row.fileObjectKey).catch(() => undefined),
-          deleteObject(row.thumbnailObjectKey).catch(() => undefined),
-        ]),
+        rows
+          .flatMap((row) => [row.fileObjectKey, row.thumbnailObjectKey])
+          .filter((key): key is string => key !== null)
+          .map((key) => deleteObject(key).catch(() => undefined)),
       );
       await migrator.resource.deleteMany({ where: { id: { in: createdIds } } });
       createdIds.length = 0;
@@ -198,9 +198,41 @@ describe("admin resource edit and replace (US6 / FR-016)", () => {
     expect(after?.thumbnailObjectKey).not.toBe(oldThumb);
     expect(after?.updatedAt.getTime()).toBeGreaterThan(before!.updatedAt.getTime());
     expect(await getObjectBytes(oldFile)).toBeNull();
-    expect(await getObjectBytes(oldThumb)).toBeNull();
+    expect(await getObjectBytes(oldThumb!)).toBeNull();
     expect(await getObjectBytes(after!.fileObjectKey)).toEqual(REPLACEMENT_PDF);
     expect(await grantFile(claimsFor("pathways"), created.id)).toMatch(/^https?:\/\//);
+  });
+
+  it("replacing only the file keeps the current thumbnail", async () => {
+    const created = await publishLive({
+      title: `${MARKER}-keepthumb`,
+      visibility: ["all_authenticated"],
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) {
+      return;
+    }
+    createdIds.push(created.id);
+    const before = await migrator.resource.findUnique({ where: { id: created.id } });
+    const oldThumb = before!.thumbnailObjectKey!;
+
+    const ingest = await mintIngestSlots(adminSession());
+    await putObject(ingest.fileKey, REPLACEMENT_PDF, "application/pdf");
+    const replaced = await replaceResource(adminSession(), {
+      resourceId: created.id,
+      ingestId: ingest.ingestId,
+      fileMimeType: "application/pdf",
+      fileSizeBytes: REPLACEMENT_PDF.length,
+      thumbMimeType: "",
+      ip: IP,
+      userAgent: USER_AGENT,
+    });
+    expect(replaced.ok).toBe(true);
+
+    const after = await migrator.resource.findUnique({ where: { id: created.id } });
+    expect(after?.thumbnailObjectKey).toBe(oldThumb);
+    expect(await getObjectBytes(oldThumb)).not.toBeNull();
+    expect(await getObjectBytes(after!.fileObjectKey)).toEqual(REPLACEMENT_PDF);
   });
 
   it("Independent Test: edit title, replace file, id stable, members get new file, Moderator cannot edit", async () => {

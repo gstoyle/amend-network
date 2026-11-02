@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { cardClassName } from "@/components/ui/card";
 import { Icon, type IconName } from "@/components/ui/icon";
+import { ThumbnailImage } from "@/components/thumbnail-image";
 import type { AudienceMarker } from "@/lib/db/visibility";
 import type { ResourceFormat } from "@/lib/resources/list";
 import { cn, formatDayMonthYear } from "@/lib/utils";
@@ -16,7 +17,7 @@ export type ResourceCardData = {
   folderName?: string | null;
   folderSlug?: string | null;
   updatedAt: Date;
-  thumbnailHref: string;
+  thumbnailHref: string | null;
   formatLabel: ResourceFormat | null;
   sizeLabel: string | null;
   audience: AudienceMarker;
@@ -38,11 +39,17 @@ const FORMAT_TONE: Record<ResourceFormat, string> = {
   Toolkit: "bg-support-subtle text-support-subtle-foreground",
 };
 
+const THUMB_SIZES = {
+  sm: { box: "h-14", icon: "size-5", width: "w-14" },
+  lg: { box: "h-20", icon: "size-6", width: "w-20" },
+  hero: { box: "aspect-video", icon: "size-12", width: "w-full" },
+} as const;
+
 /**
- * The thumbnail is served by the authenticated grant handler (004 FR-012), so it
- * can 404 for a withdrawn row; the format tile stays visible underneath as the
- * fallback. Decorative because the title sits next to it and the format repeats
- * as text, so the tile is never the only carrier of either meaning.
+ * The format tile is the default. An uploaded thumbnail, served by the authenticated
+ * grant handler (004 FR-012), covers it when present and drops away if it fails to
+ * load. Decorative because the title sits next to it and the format repeats as text,
+ * so the tile is never the only carrier of either meaning.
  */
 export function ResourceThumb({
   format,
@@ -50,27 +57,24 @@ export function ResourceThumb({
   thumbnailHref,
 }: {
   format: ResourceFormat | null;
-  size?: "sm" | "lg";
-  thumbnailHref: string;
+  size?: keyof typeof THUMB_SIZES;
+  thumbnailHref: string | null;
 }) {
-  const large = size === "lg";
+  const dims = THUMB_SIZES[size];
   return (
-    <div className={cn("flex shrink-0 flex-col items-center gap-1", large ? "w-20" : "w-14")}>
+    <div className={cn("flex shrink-0 flex-col items-center gap-1", dims.width)}>
       <div
         aria-hidden="true"
         className={cn(
           "relative flex w-full items-center justify-center overflow-hidden rounded-md border border-border",
-          large ? "h-20" : "h-14",
+          dims.box,
           format ? FORMAT_TONE[format] : "bg-muted text-muted-foreground",
         )}
       >
-        <Icon
-          className={large ? "size-6" : "size-5"}
-          name={format ? FORMAT_GLYPH[format] : "file"}
-        />
-        <img alt="" className="absolute inset-0 size-full object-cover" src={thumbnailHref} />
+        <Icon className={dims.icon} name={format ? FORMAT_GLYPH[format] : "file"} />
+        {thumbnailHref ? <ThumbnailImage src={thumbnailHref} /> : null}
       </div>
-      {format ? (
+      {format && size !== "hero" ? (
         <span aria-hidden="true" className="eyebrow leading-none text-muted-foreground">
           {format}
         </span>

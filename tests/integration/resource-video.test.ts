@@ -70,10 +70,10 @@ describe("in-page video playback (US8 / FR-019)", () => {
         select: { fileObjectKey: true, thumbnailObjectKey: true },
       });
       await Promise.all(
-        rows.flatMap((row) => [
-          deleteObject(row.fileObjectKey).catch(() => undefined),
-          deleteObject(row.thumbnailObjectKey).catch(() => undefined),
-        ]),
+        rows
+          .flatMap((row) => [row.fileObjectKey, row.thumbnailObjectKey])
+          .filter((key): key is string => key !== null)
+          .map((key) => deleteObject(key).catch(() => undefined)),
       );
       await migrator.resource.deleteMany({ where: { id: { in: createdIds } } });
       createdIds.length = 0;

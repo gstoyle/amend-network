@@ -133,11 +133,6 @@ const MINIMAL_PDF = Buffer.from(
   "utf8",
 );
 
-const MINIMAL_PNG = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
-  "base64",
-);
-
 async function seedResources(): Promise<void> {
   const admin = await migrator.user.findUnique({
     where: { emailLookup: hmacEmailLookup("admin@local") },
@@ -162,10 +157,15 @@ async function seedResources(): Promise<void> {
   for (const fixture of resourceFixtures) {
     const existing = await migrator.resource.findFirst({ where: { title: fixture.title } });
     if (existing) {
+      if (existing.thumbnailObjectKey) {
+        await migrator.resource.update({
+          where: { id: existing.id },
+          data: { thumbnailObjectKey: null },
+        });
+      }
       if (storageOk) {
         try {
           await putObject(existing.fileObjectKey, MINIMAL_PDF, "application/pdf");
-          await putObject(existing.thumbnailObjectKey, MINIMAL_PNG, "image/png");
         } catch (error: unknown) {
           storageOk = false;
           const message = error instanceof Error ? error.message : "unknown storage error";
@@ -176,11 +176,9 @@ async function seedResources(): Promise<void> {
     }
     const id = randomUUID();
     const fileKey = `resources/${id}/file.pdf`;
-    const thumbKey = `resources/${id}/thumb.png`;
     if (storageOk) {
       try {
         await putObject(fileKey, MINIMAL_PDF, "application/pdf");
-        await putObject(thumbKey, MINIMAL_PNG, "image/png");
       } catch (error: unknown) {
         storageOk = false;
         const message = error instanceof Error ? error.message : "unknown storage error";
@@ -192,7 +190,6 @@ async function seedResources(): Promise<void> {
         id,
         title: fixture.title,
         previewText: `Preview for ${fixture.title}`,
-        thumbnailObjectKey: thumbKey,
         sourceLabel: "Amend",
         tags: [],
         fileObjectKey: fileKey,

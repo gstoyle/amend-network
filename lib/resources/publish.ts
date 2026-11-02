@@ -31,6 +31,12 @@ const MAX_FILE_BYTES = 262_144_000;
 const MAX_THUMB_BYTES = 5 * 1024 * 1024;
 const GENERIC_PUBLISH_ERROR = "Could not publish this file.";
 
+/** No thumbnail is allowed: members then see the file-format icon. */
+const optionalThumbMime = z.preprocess(
+  (value) => (value === "" || value === null ? undefined : value),
+  z.enum(THUMB_MIMES, { message: "Thumbnail must be a JPEG or PNG." }).optional(),
+);
+
 const publishSchema = z.object({
   ingestId: z.string().uuid(),
   title: z.string().trim().min(1, "Title is required."),
@@ -51,7 +57,7 @@ const publishSchema = z.object({
     .int()
     .min(1)
     .max(MAX_FILE_BYTES, "File must be 250 MB or smaller."),
-  thumbMimeType: z.enum(THUMB_MIMES, { message: "Thumbnail must be a JPEG or PNG." }),
+  thumbMimeType: optionalThumbMime,
 });
 
 const replaceSchema = z.object({
@@ -63,7 +69,7 @@ const replaceSchema = z.object({
     .int()
     .min(1)
     .max(MAX_FILE_BYTES, "File must be 250 MB or smaller."),
-  thumbMimeType: z.enum(THUMB_MIMES, { message: "Thumbnail must be a JPEG or PNG." }),
+  thumbMimeType: optionalThumbMime,
 });
 
 export type PublishInput = {
@@ -76,7 +82,7 @@ export type PublishInput = {
   visibility: string[];
   fileMimeType: string;
   fileSizeBytes: number;
-  thumbMimeType: string;
+  thumbMimeType?: string | null;
   ip: string;
   userAgent: string;
   clientAdminRole?: unknown;
@@ -90,7 +96,7 @@ export type ReplaceInput = {
   ingestId: string;
   fileMimeType: string;
   fileSizeBytes: number;
-  thumbMimeType: string;
+  thumbMimeType?: string | null;
   ip: string;
   userAgent: string;
   clientAdminRole?: unknown;
@@ -146,29 +152,33 @@ type ScannedIngest =
   | {
       ok: true;
       fileBytes: Buffer;
-      thumbBytes: Buffer;
+      /** Null when no thumbnail was uploaded. */
+      thumbBytes: Buffer | null;
       keys: { fileKey: string; thumbKey: string };
     }
   | { ok: false; error: string };
 
-async function scanIngest(ingestId: string): Promise<ScannedIngest> {
+async function scanIngest(ingestId: string, withThumb: boolean): Promise<ScannedIngest> {
   const keys = ingestKeys(ingestId);
   const [fileBytes, thumbBytes] = await Promise.all([
     getObjectBytes(keys.fileKey),
-    getObjectBytes(keys.thumbKey),
+    withThumb ? getObjectBytes(keys.thumbKey) : Promise.resolve(null),
   ]);
-  if (!fileBytes || !thumbBytes) {
+  if (!withThumb) {
+    await deleteKeys([keys.thumbKey]);
+  }
+  if (!fileBytes || (withThumb && !thumbBytes)) {
     await deleteKeys([keys.fileKey, keys.thumbKey]);
     return { ok: false, error: "Upload did not complete." };
   }
-  if (fileBytes.length > MAX_FILE_BYTES || thumbBytes.length > MAX_THUMB_BYTES) {
+  if (fileBytes.length > MAX_FILE_BYTES || (thumbBytes && thumbBytes.length > MAX_THUMB_BYTES)) {
     await deleteKeys([keys.fileKey, keys.thumbKey]);
     return { ok: false, error: "File must be 250 MB or smaller." };
   }
 
   const [fileScan, thumbScan] = await Promise.all([
     scanBytes(fileBytes),
-    scanBytes(thumbBytes),
+    thumbBytes ? scanBytes(thumbBytes) : Promise.resolve("clean" as const),
   ]);
   if (fileScan !== "clean" || thumbScan !== "clean") {
     await deleteKeys([keys.fileKey, keys.thumbKey]);
@@ -197,7 +207,7 @@ export async function mintIngestSlots(
   const keys = ingestKeys(ingestId);
   const [filePutUrl, thumbPutUrl] = await Promise.all([
     presignPut(keys.fileKey, input.fileMimeType ?? "application/octet-stream"),
-    presignPut(keys.thumbKey, input.thumbMimeType ?? "application/octet-stream"),
+    presignPut(keys.thumbKey, input.thumbMimeType || "application/octet-stream"),
   ]);
   return { ingestId, ...keys, filePutUrl, thumbPutUrl };
 }
@@ -262,24 +272,22 @@ export async function publishResource(
     return { ok: false, error: first };
   }
 
-  const scanned = await scanIngest(parsed.data.ingestId);
+  const scanned = await scanIngest(parsed.data.ingestId, parsed.data.thumbMimeType !== undefined);
   if (!scanned.ok) {
     return scanned;
   }
 
   const id = randomUUID();
   const liveFileKey = `resources/${id}/file`;
-  const liveThumbKey = `resources/${id}/thumb`;
+  const liveThumbKey = scanned.thumbBytes ? `resources/${id}/thumb` : null;
+  const liveKeys = liveThumbKey ? [liveFileKey, liveThumbKey] : [liveFileKey];
   try {
     await promoteObject(scanned.keys.fileKey, liveFileKey);
-    await promoteObject(scanned.keys.thumbKey, liveThumbKey);
+    if (liveThumbKey) {
+      await promoteObject(scanned.keys.thumbKey, liveThumbKey);
+    }
   } catch {
-    await deleteKeys([
-      scanned.keys.fileKey,
-      scanned.keys.thumbKey,
-      liveFileKey,
-      liveThumbKey,
-    ]);
+    await deleteKeys([scanned.keys.fileKey, scanned.keys.thumbKey, ...liveKeys]);
     return { ok: false, error: GENERIC_PUBLISH_ERROR };
   }
 
@@ -323,7 +331,7 @@ export async function publishResource(
       },
     );
   } catch (error) {
-    await deleteKeys([liveFileKey, liveThumbKey]);
+    await deleteKeys(liveKeys);
     return {
       ok: false,
       error: isCohortTargetError(error) ? error.message : GENERIC_PUBLISH_ERROR,
@@ -375,23 +383,23 @@ export async function replaceResource(
     return { ok: false, error: GENERIC_PUBLISH_ERROR };
   }
 
-  const scanned = await scanIngest(parsed.data.ingestId);
+  const scanned = await scanIngest(parsed.data.ingestId, parsed.data.thumbMimeType !== undefined);
   if (!scanned.ok) {
     return scanned;
   }
 
   const newFileKey = `resources/${existing.id}/file-${parsed.data.ingestId}`;
-  const newThumbKey = `resources/${existing.id}/thumb-${parsed.data.ingestId}`;
+  const newThumbKey = scanned.thumbBytes
+    ? `resources/${existing.id}/thumb-${parsed.data.ingestId}`
+    : null;
+  const newKeys = newThumbKey ? [newFileKey, newThumbKey] : [newFileKey];
   try {
     await promoteObject(scanned.keys.fileKey, newFileKey);
-    await promoteObject(scanned.keys.thumbKey, newThumbKey);
+    if (newThumbKey) {
+      await promoteObject(scanned.keys.thumbKey, newThumbKey);
+    }
   } catch {
-    await deleteKeys([
-      scanned.keys.fileKey,
-      scanned.keys.thumbKey,
-      newFileKey,
-      newThumbKey,
-    ]);
+    await deleteKeys([scanned.keys.fileKey, scanned.keys.thumbKey, ...newKeys]);
     return { ok: false, error: GENERIC_PUBLISH_ERROR };
   }
 
@@ -408,7 +416,7 @@ export async function replaceResource(
           where: { id: existing.id },
           data: {
             fileObjectKey: newFileKey,
-            thumbnailObjectKey: newThumbKey,
+            ...(newThumbKey ? { thumbnailObjectKey: newThumbKey } : {}),
             fileSizeBytes: BigInt(scanned.fileBytes.length),
             fileMimeType: parsed.data.fileMimeType,
           },
@@ -427,10 +435,14 @@ export async function replaceResource(
       },
     );
   } catch {
-    await deleteKeys([newFileKey, newThumbKey]);
+    await deleteKeys(newKeys);
     return { ok: false, error: GENERIC_PUBLISH_ERROR };
   }
 
-  await deleteKeys([existing.fileObjectKey, existing.thumbnailObjectKey]);
+  const replaced = [existing.fileObjectKey];
+  if (newThumbKey && existing.thumbnailObjectKey) {
+    replaced.push(existing.thumbnailObjectKey);
+  }
+  await deleteKeys(replaced);
   return { ok: true, id: existing.id };
 }

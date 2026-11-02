@@ -70,7 +70,7 @@ describe("shared chrome (008 US1)", () => {
     expect(source).toContain("@/components/ui/card");
     expect(source).toContain("<article");
     expect(source).toContain("<Link");
-    expect(source).toContain("<img");
+    expect(source).toContain("<ThumbnailImage");
     // 012 put the card under a section heading, so the title dropped to h3.
     expect(source).toContain("<h3");
     expect(source).toContain("href={`/app/resources/${resource.id}`}");
