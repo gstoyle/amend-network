@@ -7,7 +7,15 @@ import { PageHeader } from "@/components/page-header";
 import { clientIpFromHeaders } from "@/lib/auth/credentials";
 import { AuthDeniedError, requireRole } from "@/lib/auth/requireRole";
 import { loadSession } from "@/lib/auth/session";
-import { listInvitations, reissueInvite, revokeInvite, sendCsvInvites, sendManualInvite } from "@/lib/registration/invite";
+import {
+  INVITE_RESEND_FAILED_COPY,
+  listInvitations,
+  reissueInvite,
+  resendInvite,
+  revokeInvite,
+  sendCsvInvites,
+  sendManualInvite,
+} from "@/lib/registration/invite";
 import { listLaunchNetworks } from "@/lib/registration/register";
 
 async function loadClaims() {
@@ -97,6 +105,40 @@ async function revokeAction(formData: FormData): Promise<void> {
   revalidatePath("/admin/users/invite");
 }
 
+function resendErrorCopy(code: string): string {
+  switch (code) {
+    case "not_pending":
+      return "This invitation is no longer pending.";
+    case "email_already_a_user":
+      return "This person already has an account.";
+    default:
+      return "The invitation could not be resent.";
+  }
+}
+
+async function resendAction(
+  _prev: InviteFormState,
+  formData: FormData,
+): Promise<InviteFormState> {
+  "use server";
+  let result;
+  try {
+    result = await resendInvite(await loadClaims(), {
+      invitationId: String(formData.get("invitationId") ?? ""),
+      ...(await requestContext()),
+    });
+  } catch (error) {
+    if (error instanceof AuthDeniedError) {
+      redirect("/login");
+    }
+    console.error("Invitation resend failed:", error instanceof Error ? error.message : "unknown error");
+    revalidatePath("/admin/users/invite");
+    return { error: INVITE_RESEND_FAILED_COPY };
+  }
+  revalidatePath("/admin/users/invite");
+  return result.ok ? { message: "New invitation link sent." } : { error: resendErrorCopy(result.error) };
+}
+
 async function reissueAction(formData: FormData): Promise<void> {
   "use server";
   try {
@@ -140,6 +182,7 @@ export default async function InvitePage() {
         manualAction={manualAction}
         networks={networks}
         reissueAction={reissueAction}
+        resendAction={resendAction}
         revokeAction={revokeAction}
       />
     </div>

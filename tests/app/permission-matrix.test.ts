@@ -4,7 +4,7 @@ import { requireRole } from "@/lib/auth/requireRole";
 import { listVisibleRecords } from "@/lib/db/visibility";
 import { listPendingRegistrations } from "@/lib/registration/approve";
 import { addDocAffiliation } from "@/lib/registration/doc-affiliations";
-import { listInvitations, reissueInvite, revokeInvite } from "@/lib/registration/invite";
+import { listInvitations, reissueInvite, resendInvite, revokeInvite } from "@/lib/registration/invite";
 import { createAnnouncement } from "@/lib/announcements/publish";
 import { listEligibleBanners } from "@/lib/announcements/list";
 import { createEvent } from "@/lib/events/publish";
@@ -275,7 +275,7 @@ describe("app permission matrix (FR-025, requireRole not mocked)", () => {
     expect(rows.map((row) => row.title).sort()).toEqual([...EXPECTED_VISIBLE_TITLES[role]].sort());
   });
 
-  it("invite list/revoke/re-issue and DOC add deny Moderator, Pathways, LEAD, and Pending", async () => {
+  it("invite list/revoke/re-issue/resend and DOC add deny Moderator, Pathways, LEAD, and Pending", async () => {
     const invitationId = "00000000-0000-4000-8000-000000000099";
     const write = {
       invitationId,
@@ -288,6 +288,7 @@ describe("app permission matrix (FR-025, requireRole not mocked)", () => {
       await expect(listInvitations(claimsFor(role), write)).rejects.toThrowError(AUTH_FAILURE_MESSAGE);
       await expect(revokeInvite(claimsFor(role), write)).rejects.toThrowError(AUTH_FAILURE_MESSAGE);
       await expect(reissueInvite(claimsFor(role), write)).rejects.toThrowError(AUTH_FAILURE_MESSAGE);
+      await expect(resendInvite(claimsFor(role), write)).rejects.toThrowError(AUTH_FAILURE_MESSAGE);
       await expect(
         addDocAffiliation(claimsFor(role), { label: "should-not-create", ...write }),
       ).rejects.toThrowError(AUTH_FAILURE_MESSAGE);

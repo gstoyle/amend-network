@@ -32,9 +32,51 @@ type InviteFormProps = {
   csvAction: (state: InviteFormState, formData: FormData) => Promise<InviteFormState>;
   revokeAction: (formData: FormData) => Promise<void>;
   reissueAction: (formData: FormData) => Promise<void>;
+  resendAction: (state: InviteFormState, formData: FormData) => Promise<InviteFormState>;
 };
 
 const initialState: InviteFormState = {};
+
+function PendingInviteActions({
+  item,
+  resendAction,
+  revokeAction,
+}: {
+  item: InviteListItem;
+  resendAction: InviteFormProps["resendAction"];
+  revokeAction: InviteFormProps["revokeAction"];
+}) {
+  const [state, formAction, pending] = useActionState(resendAction, initialState);
+  const name = `${item.firstName} ${item.lastName}`;
+  return (
+    <div className="flex flex-col gap-2 sm:items-end">
+      <div className="flex gap-2">
+        <form action={formAction}>
+          <input name="invitationId" type="hidden" value={item.id} />
+          <Button aria-label={`Resend invitation to ${name}`} disabled={pending} type="submit">
+            {pending ? "Sending…" : "Resend"}
+          </Button>
+        </form>
+        <form action={revokeAction}>
+          <input name="invitationId" type="hidden" value={item.id} />
+          <Button aria-label={`Revoke invitation for ${name}`} type="submit" variant="outline">
+            Revoke
+          </Button>
+        </form>
+      </div>
+      {state.message ? (
+        <p className="text-sm text-success" aria-live="polite" role="status">
+          {state.message}
+        </p>
+      ) : null}
+      {state.error ? (
+        <p className="text-sm text-destructive" aria-live="polite" role="alert">
+          {state.error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
 
 export function InviteForm({
   networks,
@@ -43,6 +85,7 @@ export function InviteForm({
   csvAction,
   revokeAction,
   reissueAction,
+  resendAction,
 }: InviteFormProps) {
   const [manualState, manualFormAction, manualPending] = useActionState(manualAction, initialState);
   const [csvState, csvFormAction, csvPending] = useActionState(csvAction, initialState);
@@ -184,12 +227,11 @@ export function InviteForm({
                   </p>
                 </div>
                 {item.status === "pending" ? (
-                  <form action={revokeAction}>
-                    <input name="invitationId" type="hidden" value={item.id} />
-                    <Button type="submit" variant="outline">
-                      Revoke
-                    </Button>
-                  </form>
+                  <PendingInviteActions
+                    item={item}
+                    resendAction={resendAction}
+                    revokeAction={revokeAction}
+                  />
                 ) : (
                   <form action={reissueAction}>
                     <input name="invitationId" type="hidden" value={item.id} />

@@ -12,6 +12,7 @@ import {
   listInvitations,
   lookupInvite,
   reissueInvite,
+  resendInvite,
   revokeInvite,
   sendManualInvite,
 } from "@/lib/registration/invite";
@@ -222,5 +223,79 @@ describe("invite lifecycle (US5 / FR-016)", () => {
     expect((await migrator.invitation.findUnique({ where: { id: expire.invitationId } }))?.status).toBe(
       "expired",
     );
+  });
+
+  it("resend mails a new link for the same pending invitation and kills the old link", async () => {
+    const network = await migrator.network.findFirst({ where: { name: "Norway & Northern Ireland | Fall 2026" } });
+    if (!network) {
+      throw new Error("Pathways network required");
+    }
+    const session = await adminSession();
+    const email = `life-resend-${randomUUID()}@example.com`;
+    const sent = await sendManualInvite(session, {
+      email,
+      firstName: "Resend",
+      lastName: "Me",
+      networkId: network.id,
+      ip: IP,
+      userAgent: USER_AGENT,
+    });
+    expect(sent.ok).toBe(true);
+    if (!sent.ok) {
+      return;
+    }
+    createdInvitationIds.push(sent.invitationId);
+    await migrator.invitation.update({
+      where: { id: sent.invitationId },
+      data: { expiresAt: new Date(Date.now() + DAY_MS), expiryReminderSentAt: new Date() },
+    });
+
+    const before = await mailBodies();
+    const resent = await resendInvite(session, {
+      invitationId: sent.invitationId,
+      ip: IP,
+      userAgent: USER_AGENT,
+    });
+    expect(resent.ok).toBe(true);
+    if (!resent.ok) {
+      return;
+    }
+    expect(resent.token).not.toBe(sent.token);
+    expect((await lookupInvite(resent.token)).state).toBe("pending");
+    expect((await lookupInvite(sent.token)).state).toBe("unusable");
+
+    const after = await mailBodies();
+    expect(countMatching(after, email, `/invite/${resent.token}`)).toBe(
+      countMatching(before, email, `/invite/${resent.token}`) + 1,
+    );
+
+    const row = await migrator.invitation.findUnique({ where: { id: sent.invitationId } });
+    expect(row?.status).toBe("pending");
+    expect(row?.expiryReminderSentAt).toBeNull();
+    expect(row!.expiresAt.getTime()).toBeGreaterThan(Date.now() + 13 * DAY_MS);
+    expect((await listInvitations(session)).filter((item) => item.email === email)).toHaveLength(1);
+
+    const audit = await migrator.auditLog.findMany({
+      where: { action: "invitation_sent", userAgent: USER_AGENT, entityId: sent.invitationId },
+    });
+    expect(audit.map((entry) => entry.metadata)).toContainEqual({ resend: true });
+
+    await expect(
+      resendInvite(claimsFor("moderator"), {
+        invitationId: sent.invitationId,
+        ip: IP,
+        userAgent: USER_AGENT,
+        clientAdminRole: "admin",
+        clientMfaSatisfied: true,
+      }),
+    ).rejects.toThrowError(AUTH_FAILURE_MESSAGE);
+
+    await revokeInvite(session, { invitationId: sent.invitationId, ip: IP, userAgent: USER_AGENT });
+    const afterRevoke = await resendInvite(session, {
+      invitationId: sent.invitationId,
+      ip: IP,
+      userAgent: USER_AGENT,
+    });
+    expect(afterRevoke).toEqual({ ok: false, error: "not_pending" });
   });
 });

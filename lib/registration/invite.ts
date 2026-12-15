@@ -682,6 +682,71 @@ export async function revokeInvite(
   return { ok: true };
 }
 
+export const INVITE_RESEND_FAILED_COPY =
+  "The invitation was updated, but the email could not be sent. Try again.";
+
+export async function resendInvite(
+  session: SessionClaims | null,
+  input: InviteWriteOptions & { invitationId: string },
+): Promise<{ ok: true; token: string } | { ok: false; error: string }> {
+  const authorized = authorizeManager(session, input);
+  const invitationId = z.string().uuid().parse(input.invitationId);
+  const userAgent = input.userAgent.slice(0, 512);
+  const ip = sanitizeIp(input.ip);
+  const token = randomToken();
+  let email = "";
+
+  try {
+    await withRls(rlsSession(authorized), async (tx) => {
+      const source = await tx.invitation.findUnique({
+        where: { id: invitationId },
+        select: { status: true, emailLookup: true, emailEncrypted: true },
+      });
+      if (!source || source.status !== "pending") {
+        throw new InviteCompleteError("not_pending");
+      }
+      const existingUser = await tx.user.findUnique({
+        where: { emailLookup: source.emailLookup },
+        select: { id: true },
+      });
+      if (existingUser) {
+        throw new InviteCompleteError("email_already_a_user");
+      }
+      const updated = await tx.invitation.updateMany({
+        where: { id: invitationId, status: "pending" },
+        data: {
+          tokenHash: hashToken(token),
+          expiresAt: new Date(Date.now() + TTL_MS),
+          expiryReminderSentAt: null,
+        },
+      });
+      if (updated.count !== 1) {
+        throw new InviteCompleteError("not_pending");
+      }
+      email = decryptPii(source.emailEncrypted);
+      await writeAudit(tx, {
+        actorUserId: authorized.userId,
+        actorRole: actorRole(authorized),
+        action: "invitation_sent",
+        entityType: "invitation",
+        entityId: invitationId,
+        ip,
+        userAgent,
+        metadata: { resend: true },
+        severity: "info",
+      });
+    });
+  } catch (error) {
+    if (error instanceof InviteCompleteError) {
+      return { ok: false, error: error.copy };
+    }
+    throw error;
+  }
+
+  await deliverInviteEmail(email, token);
+  return { ok: true, token };
+}
+
 export async function reissueInvite(
   session: SessionClaims | null,
   input: InviteWriteOptions & { invitationId: string },
