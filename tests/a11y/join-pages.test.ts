@@ -58,6 +58,20 @@ describe("axe-core on join pages (T045)", () => {
     );
   });
 
+  it("/invite/[token] replaces the form with a sign-in prompt once complete", async () => {
+    await expectNoViolations(
+      "Complete invitation",
+      `<main>
+        <h1>Complete invitation</h1>
+        <div role="status" tabindex="-1">
+          <p>Your membership is active.</p>
+          <p>Sign in with ada@example.com and the password you just chose.</p>
+          <a href="/login">Sign in</a>
+        </div>
+      </main>`,
+    );
+  });
+
   it("/admin/users/pending", async () => {
     await expectNoViolations(
       "Pending registrations",

@@ -35,7 +35,7 @@ async function submitInvite(
   if (!result.ok) {
     return { error: result.error };
   }
-  return { message: "Your membership is active. You can sign in." };
+  return { message: "Your membership is active." };
 }
 
 export default async function InviteCompletePage({

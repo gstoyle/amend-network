@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { useActionState, useEffect, useRef } from "react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -40,6 +41,34 @@ export function InviteCompleteForm({
   action,
 }: InviteCompleteFormProps) {
   const [state, formAction, pending] = useActionState(action, initialState);
+  const successRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (state.message) {
+      successRef.current?.focus();
+    }
+  }, [state.message]);
+
+  if (state.message) {
+    return (
+      <div
+        className="flex flex-col gap-4 rounded-md border border-border bg-muted p-4 outline-none"
+        ref={successRef}
+        role="status"
+        tabIndex={-1}
+      >
+        <div className="flex flex-col gap-1">
+          <p className="text-base font-semibold text-foreground">{state.message}</p>
+          <p className="text-sm text-muted-foreground">
+            Sign in with {email} and the password you just chose.
+          </p>
+        </div>
+        <Link className={buttonVariants()} href="/login">
+          Sign in
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
@@ -98,11 +127,6 @@ export function InviteCompleteForm({
           type="password"
         />
       </div>
-      {state.message ? (
-        <p className="text-sm text-success" aria-live="polite" role="status">
-          {state.message}
-        </p>
-      ) : null}
       {state.error ? (
         <p className="text-sm text-destructive" aria-live="polite" role="alert">
           {state.error}
