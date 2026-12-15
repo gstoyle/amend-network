@@ -273,7 +273,12 @@ describe("invite lifecycle (US5 / FR-016)", () => {
     expect(row?.status).toBe("pending");
     expect(row?.expiryReminderSentAt).toBeNull();
     expect(row!.expiresAt.getTime()).toBeGreaterThan(Date.now() + 13 * DAY_MS);
-    expect((await listInvitations(session)).filter((item) => item.email === email)).toHaveLength(1);
+    expect(row?.resendCount).toBe(1);
+    expect(row?.lastResentAt).not.toBeNull();
+    const listedRows = (await listInvitations(session)).filter((item) => item.email === email);
+    expect(listedRows).toHaveLength(1);
+    expect(listedRows[0]?.resendCount).toBe(1);
+    expect(listedRows[0]?.lastResentAt).toBe(row?.lastResentAt?.toISOString());
 
     const audit = await migrator.auditLog.findMany({
       where: { action: "invitation_sent", userAgent: USER_AGENT, entityId: sent.invitationId },

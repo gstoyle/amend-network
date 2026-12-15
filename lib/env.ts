@@ -67,6 +67,9 @@ function applyRuntimeUrlFallbacks(): void {
   if (!process.env.AUTH_URL?.trim() && process.env.RENDER_EXTERNAL_URL?.trim()) {
     process.env.AUTH_URL = process.env.RENDER_EXTERNAL_URL.trim();
   }
+  if (process.env.AUTH_URL) {
+    process.env.AUTH_URL = process.env.AUTH_URL.trim().replace(/\/+$/, "");
+  }
 }
 
 export function env(): AppEnv {

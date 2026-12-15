@@ -173,6 +173,8 @@ model Invitation {
   status                    InvitationStatus
   expiresAt                 DateTime         @map("expires_at") @db.Timestamptz(6)
   expiryReminderSentAt      DateTime?        @map("expiry_reminder_sent_at") @db.Timestamptz(6)
+  resendCount               Int              @default(0) @map("resend_count")
+  lastResentAt              DateTime?        @map("last_resent_at") @db.Timestamptz(6)
   acceptedUserId            String?          @map("accepted_user_id") @db.Uuid
   createdAt                 DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   acceptedAt                DateTime?        @map("accepted_at") @db.Timestamptz(6)

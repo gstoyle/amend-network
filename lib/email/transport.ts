@@ -110,7 +110,7 @@ function lifecycleCopy(kind: LifecycleEmailKind, vars: Record<string, string>): 
   switch (kind) {
     case "invite":
       return {
-        subject: "You are invited to the Amend member network",
+        subject: "Your invitation to join the Amend Member Network",
         text: vars.text ?? `You have 14 days to complete registration.\n${vars.link ?? ""}`,
       };
     case "self_registration_confirmation":

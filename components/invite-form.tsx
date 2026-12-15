@@ -7,7 +7,7 @@ import { cardClassName } from "@/components/ui/card";
 import { controlClassName, Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import { cn } from "@/lib/utils";
+import { cn, formatDayMonthYear } from "@/lib/utils";
 
 export type InviteListItem = {
   id: string;
@@ -17,7 +17,14 @@ export type InviteListItem = {
   networkName: string;
   status: "pending" | "expired" | "revoked";
   expiresAt: string;
+  resendCount: number;
+  lastResentAt: string | null;
 };
+
+function resendSummary(resendCount: number, lastResentAt: string): string {
+  const times = resendCount === 1 ? "once" : `${resendCount} times`;
+  return `Resent ${times}, most recently on ${formatDayMonthYear(new Date(lastResentAt))}`;
+}
 
 export type InviteFormState = {
   message?: string;
@@ -220,11 +227,17 @@ export function InviteForm({
                     <Badge tone={item.status === "pending" ? "primary" : "neutral"}>
                       {item.status}
                     </Badge>
+                    {item.resendCount > 0 ? <Badge tone="support">resent</Badge> : null}
                   </div>
                   <p className="mt-1 break-all text-sm text-muted-foreground">{item.email}</p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {item.networkName} · Expires {item.expiresAt}
                   </p>
+                  {item.resendCount > 0 && item.lastResentAt ? (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {resendSummary(item.resendCount, item.lastResentAt)}
+                    </p>
+                  ) : null}
                 </div>
                 {item.status === "pending" ? (
                   <PendingInviteActions

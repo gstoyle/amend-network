@@ -29,6 +29,9 @@ services:
         value: "24"
       - key: HOSTNAME
         value: "0.0.0.0"
+      # Public site address used in emailed links. Without it, links use the onrender.com host.
+      - key: AUTH_URL
+        sync: false
       # json until SMTP_* and EMAIL_FROM are set in the Dashboard; then smtp.
       - key: EMAIL_TRANSPORT
         sync: false

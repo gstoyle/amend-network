@@ -91,6 +91,8 @@ export type InvitationListItem = {
   networkName: string;
   status: "pending" | "expired" | "revoked";
   expiresAt: string;
+  resendCount: number;
+  lastResentAt: string | null;
 };
 
 export type InviteLifecycleResult = { ok: true } | { ok: false; error: string };
@@ -152,16 +154,44 @@ export function inviteLinkForToken(token: string): string {
   return `${baseUrl}/invite/${token}`;
 }
 
-export function inviteEmailText(link: string): string {
-  return `You have ${INVITE_TTL_DAYS} days to complete registration.\n${link}`;
+export type InviteEmailDetails = {
+  firstName: string;
+  networkName: string;
+};
+
+export function inviteEmailText(link: string, details: InviteEmailDetails): string {
+  return [
+    `Hello ${details.firstName},`,
+    "",
+    "You have been invited to join the Amend Member Network, a private online space for participants in Amend's programs. Members can find program resources, RSVP to events, connect with other members in the directory, and take part in discussions.",
+    "",
+    `You were invited as part of: ${details.networkName}`,
+    "",
+    "To accept your invitation:",
+    "1. Open the link below.",
+    "2. Check your details and choose a password.",
+    "3. Sign in with your email address and new password. There is no further approval step.",
+    "",
+    link,
+    "",
+    `This link is personal to you. It can be used once and expires in ${INVITE_TTL_DAYS} days, so please do not forward it. If it expires, ask your Amend contact to send a new one.`,
+    "",
+    "If you were not expecting this invitation, you can ignore this email.",
+    "",
+    "The Amend team",
+  ].join("\n");
 }
 
-async function deliverInviteEmail(to: string, token: string): Promise<void> {
+async function deliverInviteEmail(
+  to: string,
+  token: string,
+  details: InviteEmailDetails,
+): Promise<void> {
   const link = inviteLinkForToken(token);
   await sendLifecycleEmail({
     kind: "invite",
     to,
-    vars: { link, text: inviteEmailText(link) },
+    vars: { link, text: inviteEmailText(link, details) },
   });
 }
 
@@ -181,6 +211,7 @@ type PreparedInvite = {
   title?: string;
   docAffiliationId?: string;
   networkId: string;
+  networkName: string;
   token: string;
   invitationId: string;
 };
@@ -251,6 +282,7 @@ export async function sendManualInvite(
     lastName: parsed.data.lastName,
     title: parsed.data.title,
     networkId: parsed.data.networkId,
+    networkName: "",
     token: randomToken(),
     invitationId: randomUUID(),
   };
@@ -278,6 +310,7 @@ export async function sendManualInvite(
       if (!network || !isLaunchNetwork(network)) {
         throw new InviteCompleteError("unknown_network");
       }
+      prepared.networkName = network.name;
       await insertPendingInvitation(tx, authorized, prepared, ip, parsed.data.userAgent);
     });
   } catch (error) {
@@ -290,7 +323,7 @@ export async function sendManualInvite(
     throw error;
   }
 
-  await deliverInviteEmail(email, prepared.token);
+  await deliverInviteEmail(email, prepared.token, prepared);
   return { ok: true, invitationId: prepared.invitationId, token: prepared.token };
 }
 
@@ -354,6 +387,7 @@ export async function sendCsvInvites(
         title: row.title,
         docAffiliationId: affiliation.id,
         networkId: network.id,
+        networkName: network.name,
         token: randomToken(),
         invitationId: randomUUID(),
       };
@@ -384,7 +418,7 @@ export async function sendCsvInvites(
   });
 
   for (const row of prepared) {
-    await deliverInviteEmail(row.email, row.token);
+    await deliverInviteEmail(row.email, row.token, row);
   }
 
   return {
@@ -632,6 +666,8 @@ export async function listInvitations(
             networkName: row.network.name,
             status,
             expiresAt: row.expiresAt.toISOString(),
+            resendCount: row.resendCount,
+            lastResentAt: row.lastResentAt?.toISOString() ?? null,
           };
         case "accepted":
           throw new Error("accepted invitations are not listed");
@@ -695,12 +731,19 @@ export async function resendInvite(
   const ip = sanitizeIp(input.ip);
   const token = randomToken();
   let email = "";
+  const details: InviteEmailDetails = { firstName: "", networkName: "" };
 
   try {
     await withRls(rlsSession(authorized), async (tx) => {
       const source = await tx.invitation.findUnique({
         where: { id: invitationId },
-        select: { status: true, emailLookup: true, emailEncrypted: true },
+        select: {
+          status: true,
+          emailLookup: true,
+          emailEncrypted: true,
+          firstNameEncrypted: true,
+          network: { select: { name: true } },
+        },
       });
       if (!source || source.status !== "pending") {
         throw new InviteCompleteError("not_pending");
@@ -718,12 +761,16 @@ export async function resendInvite(
           tokenHash: hashToken(token),
           expiresAt: new Date(Date.now() + TTL_MS),
           expiryReminderSentAt: null,
+          resendCount: { increment: 1 },
+          lastResentAt: new Date(),
         },
       });
       if (updated.count !== 1) {
         throw new InviteCompleteError("not_pending");
       }
       email = decryptPii(source.emailEncrypted);
+      details.firstName = decryptPii(source.firstNameEncrypted);
+      details.networkName = source.network.name;
       await writeAudit(tx, {
         actorUserId: authorized.userId,
         actorRole: actorRole(authorized),
@@ -743,7 +790,7 @@ export async function resendInvite(
     throw error;
   }
 
-  await deliverInviteEmail(email, token);
+  await deliverInviteEmail(email, token, details);
   return { ok: true, token };
 }
 
@@ -760,13 +807,17 @@ export async function reissueInvite(
     firstName: "",
     lastName: "",
     networkId: "",
+    networkName: "",
     token: randomToken(),
     invitationId: randomUUID(),
   };
 
   try {
     await withRls(rlsSession(authorized), async (tx) => {
-      const source = await tx.invitation.findUnique({ where: { id: invitationId } });
+      const source = await tx.invitation.findUnique({
+        where: { id: invitationId },
+        include: { network: { select: { name: true } } },
+      });
       if (!source || (source.status !== "expired" && source.status !== "revoked")) {
         throw new InviteCompleteError("not_reissuable");
       }
@@ -793,6 +844,7 @@ export async function reissueInvite(
         ? decryptPii(source.docAffiliationIdEncrypted)
         : undefined;
       prepared.networkId = source.networkId;
+      prepared.networkName = source.network.name;
       await insertPendingInvitation(tx, authorized, prepared, ip, userAgent);
     });
   } catch (error) {
@@ -805,6 +857,6 @@ export async function reissueInvite(
     throw error;
   }
 
-  await deliverInviteEmail(prepared.email, prepared.token);
+  await deliverInviteEmail(prepared.email, prepared.token, prepared);
   return { ok: true, invitationId: prepared.invitationId, token: prepared.token };
 }

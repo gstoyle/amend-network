@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EmailConfigError, fromAddress, smtpTransportOptions } from "@/lib/email/transport";
 import type { AppEnv } from "@/lib/env";
+import { INVITE_TTL_DAYS, inviteEmailText } from "@/lib/registration/invite";
 
 const PLACEHOLDER_SECRET = "placeholder-not-a-real-password";
 
@@ -72,6 +73,18 @@ describe("SMTP transport options", () => {
       return;
     }
     throw new Error("expected a configuration error");
+  });
+});
+
+describe("invitation email body", () => {
+  it("greets by first name, names the group, explains the steps, and keeps the link", () => {
+    const link = "https://example.test/invite/abc123";
+    const text = inviteEmailText(link, { firstName: "Ginny", networkName: "LEAD: Womens Prisons 2026-27" });
+    expect(text).toMatch(/^Hello Ginny,/);
+    expect(text).toContain("You were invited as part of: LEAD: Womens Prisons 2026-27");
+    expect(text).toContain("choose a password");
+    expect(text).toContain(`expires in ${INVITE_TTL_DAYS} days`);
+    expect(text.split("\n")).toContain(link);
   });
 });
 
