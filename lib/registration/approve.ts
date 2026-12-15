@@ -5,7 +5,7 @@ import type { ProgramRole, SessionClaims } from "@/lib/auth/types";
 import { decryptPii, encryptPii } from "@/lib/crypto/pii";
 import { withRls } from "@/lib/db/rls";
 import { sendLifecycleEmail } from "@/lib/email/transport";
-import { env } from "@/lib/env";
+import { publicSiteUrl } from "@/lib/env";
 
 const MANAGER_ROLES = ["admin", "super_admin"] as const;
 const NO_LONGER_PENDING = "This registration is no longer pending.";
@@ -204,7 +204,7 @@ export async function approveRegistration(
   if (hasPassword) {
     await sendLifecycleEmail({ kind: "welcome", to: email });
   } else {
-    const baseUrl = env().AUTH_URL ?? "http://127.0.0.1:3000";
+    const baseUrl = publicSiteUrl();
     await sendLifecycleEmail({
       kind: "set_password",
       to: email,

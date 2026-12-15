@@ -3,11 +3,11 @@ import type { SessionClaims } from "@/lib/auth/types";
 import { decryptPii } from "@/lib/crypto/pii";
 import { withRls } from "@/lib/db/rls";
 import { sendForumEmail } from "@/lib/email/transport";
-import { env } from "@/lib/env";
+import { env, publicSiteUrl } from "@/lib/env";
 import { rlsContext } from "@/lib/forum/staff";
 
 function baseUrl(): string {
-  return env().AUTH_URL?.replace(/\/$/, "") || "http://localhost:3000";
+  return publicSiteUrl();
 }
 
 export function forumUnsubscribeToken(userId: string, threadId: string): string {

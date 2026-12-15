@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { hmacEmailLookup } from "@/lib/crypto/pii";
 import { migrator } from "@/lib/db/migrator";
-import { env } from "@/lib/env";
+import { env, publicSiteUrl } from "@/lib/env";
 import { sendCsvInvites, sendManualInvite } from "@/lib/registration/invite";
 import {
   cleanupCohortFixtures,
@@ -74,7 +74,7 @@ describe("invite send (US4 / FR-005 / FR-006)", () => {
     expect(row?.status).toBe("pending");
     expect(row?.expiresAt.getTime()).toBeGreaterThan(Date.now() + 13 * 24 * 60 * 60 * 1000);
     const after = await mailBodies();
-    const baseUrl = env().AUTH_URL ?? "http://127.0.0.1:3000";
+    const baseUrl = publicSiteUrl();
     expect(countMatching(after, email, `${baseUrl}/invite/${sent.token}`)).toBe(
       countMatching(before, email, `${baseUrl}/invite/${sent.token}`) + 1,
     );

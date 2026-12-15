@@ -5,7 +5,7 @@ import { sendResetEmail } from "@/lib/email/transport";
 import { decryptPii, hmacEmailLookup } from "@/lib/crypto/pii";
 import { hashToken, randomToken } from "@/lib/crypto/token";
 import { bindRlsRoleSnapshot, withRls } from "@/lib/db/rls";
-import { env } from "@/lib/env";
+import { publicSiteUrl } from "@/lib/env";
 
 const TOKEN_TTL_MS = 60 * 60 * 1000;
 
@@ -59,7 +59,7 @@ export async function requestPasswordReset(input: {
     });
   });
 
-  const baseUrl = env().AUTH_URL ?? "http://127.0.0.1:3000";
+  const baseUrl = publicSiteUrl();
   await sendResetEmail({
     to: decryptPii(user.emailEncrypted),
     resetUrl: `${baseUrl}/reset-password?token=${token}`,

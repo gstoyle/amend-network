@@ -63,19 +63,24 @@ function applyNonProductionStorageFallbacks(): void {
   process.env.S3_SECRET_ACCESS_KEY ||= "minioadmin";
 }
 
-function applyRuntimeUrlFallbacks(): void {
-  if (!process.env.AUTH_URL?.trim() && process.env.RENDER_EXTERNAL_URL?.trim()) {
-    process.env.AUTH_URL = process.env.RENDER_EXTERNAL_URL.trim();
-  }
+// Auth.js reads AUTH_URL for sign-in redirects, so it must only ever hold the public
+// address an operator chose; never copy the platform host into it.
+function normalizeAuthUrl(): void {
   if (process.env.AUTH_URL) {
     process.env.AUTH_URL = process.env.AUTH_URL.trim().replace(/\/+$/, "");
   }
 }
 
+/** Base URL for links in outgoing email. */
+export function publicSiteUrl(): string {
+  const configured = env().AUTH_URL || process.env.RENDER_EXTERNAL_URL?.trim();
+  return (configured || "http://127.0.0.1:3000").replace(/\/+$/, "");
+}
+
 export function env(): AppEnv {
   if (!cached) {
     applyNonProductionStorageFallbacks();
-    applyRuntimeUrlFallbacks();
+    normalizeAuthUrl();
     cached = envSchema.parse(process.env);
   }
   return cached;

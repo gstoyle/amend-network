@@ -10,7 +10,7 @@ import { decryptPii, encryptPii, hmacEmailLookup, normalizeEmail } from "@/lib/c
 import { hashToken, randomToken } from "@/lib/crypto/token";
 import { withRls } from "@/lib/db/rls";
 import { sendLifecycleEmail } from "@/lib/email/transport";
-import { env } from "@/lib/env";
+import { publicSiteUrl } from "@/lib/env";
 import { parseInviteCsv } from "@/lib/registration/csv";
 import { isLaunchNetwork } from "@/lib/registration/register";
 
@@ -150,8 +150,7 @@ function isUniqueViolation(error: unknown): boolean {
 }
 
 export function inviteLinkForToken(token: string): string {
-  const baseUrl = env().AUTH_URL ?? "http://127.0.0.1:3000";
-  return `${baseUrl}/invite/${token}`;
+  return `${publicSiteUrl()}/invite/${token}`;
 }
 
 export type InviteEmailDetails = {
