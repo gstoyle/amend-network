@@ -4,6 +4,7 @@ import { writeAudit } from "@/lib/audit/write";
 import { requireRole } from "@/lib/auth/requireRole";
 import type { AdminRole, SessionClaims } from "@/lib/auth/types";
 import { withRls } from "@/lib/db/rls";
+import { adminVisibilityWhere } from "@/lib/cohorts/list";
 import { assertCohortTargets, isCohortTargetError } from "@/lib/db/visibility";
 import {
   assertEventDescription,
@@ -186,8 +187,12 @@ export type AdminEvent = {
   rsvpCount: number;
 };
 
-export async function listAdminEvents(session: SessionClaims | null): Promise<AdminEvent[]> {
+export async function listAdminEvents(
+  session: SessionClaims | null,
+  options: { group?: string; targeted?: boolean } = {},
+): Promise<AdminEvent[]> {
   const claims = authorizeEventStaff(session);
+  const where = await adminVisibilityWhere(options);
   const rows = await withRls(
     {
       userId: claims.userId,
@@ -197,6 +202,7 @@ export async function listAdminEvents(session: SessionClaims | null): Promise<Ad
     },
     (tx) =>
       tx.event.findMany({
+        where,
         orderBy: [{ startsAt: "desc" }, { id: "desc" }],
         include: { _count: { select: { rsvps: true } }, joinLink: { select: { url: true } } },
       }),

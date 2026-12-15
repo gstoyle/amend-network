@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
+import { AdminGroupFilter } from "@/components/admin-group-filter";
 import { EventDateChip, EventLocalTime } from "@/components/event-calendar";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -8,7 +9,12 @@ import { buttonVariants } from "@/components/ui/button";
 import { cardClassName } from "@/components/ui/card";
 import { AuthDeniedError, requireRole } from "@/lib/auth/requireRole";
 import { loadSession } from "@/lib/auth/session";
-import { cohortNameMap } from "@/lib/cohorts/list";
+import {
+  cohortNameMap,
+  listCohortOptions,
+  parseAdminGroupQuery,
+  visibilityConstraintForGroup,
+} from "@/lib/cohorts/list";
 import { audienceLabel } from "@/lib/db/visibility";
 import { EVENT_STAFF_ROLES, listAdminEvents } from "@/lib/events/publish";
 import { cn } from "@/lib/utils";
@@ -18,13 +24,23 @@ async function loadClaims() {
   return session?.sessionId ? await loadSession(session.sessionId) : null;
 }
 
-export default async function AdminEventsPage() {
+export default async function AdminEventsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ group?: string | string[]; targeted?: string | string[] }>;
+}) {
+  const groupQuery = parseAdminGroupQuery(await searchParams);
   const claims = await loadClaims();
   let items;
   let cohortNames;
+  let cohorts;
   try {
     requireRole(claims, { admin: [...EVENT_STAFF_ROLES], mfa: true });
-    [items, cohortNames] = await Promise.all([listAdminEvents(claims), cohortNameMap()]);
+    [items, cohortNames, cohorts] = await Promise.all([
+      listAdminEvents(claims, groupQuery),
+      cohortNameMap(),
+      listCohortOptions({ includeArchived: true }),
+    ]);
   } catch (error) {
     if (error instanceof AuthDeniedError) {
       redirect("/login");
@@ -44,7 +60,18 @@ export default async function AdminEventsPage() {
         eyebrow="Administration"
         title="Events"
       />
+      <AdminGroupFilter
+        action="/admin/events"
+        cohorts={cohorts}
+        group={groupQuery.group}
+        targeted={groupQuery.targeted}
+      />
       {items.length === 0 ? (
+        visibilityConstraintForGroup(groupQuery.group, groupQuery.targeted, cohorts) ? (
+          <section className={cn(cardClassName, "border-dashed p-6 text-center")}>
+            <h2 className="font-semibold text-foreground">Nothing published for this group yet.</h2>
+          </section>
+        ) : (
         <section className={cn(cardClassName, "border-dashed p-6 text-center")}>
           <h2 className="font-semibold text-foreground">No events yet</h2>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -54,6 +81,7 @@ export default async function AdminEventsPage() {
           New event
         </Link>
         </section>
+        )
       ) : (
         <ul className="grid gap-3">
           {items.map((item) => {

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { audienceTokensForGroup, type CohortOption } from "@/lib/cohorts/list";
+import {
+  audienceTokensForGroup,
+  parseAdminGroupQuery,
+  visibilityConstraintForGroup,
+  type CohortOption,
+} from "@/lib/cohorts/list";
 
 const NORWAY = "0b4f3c1e-6a43-4c55-9d2e-1f7a8b9c0d11";
 const UK = "7d2a9e4b-1c3f-4e8a-b6d5-2a1b3c4d5e66";
@@ -35,5 +40,23 @@ describe("audienceTokensForGroup", () => {
       reach: ["all_authenticated", "lead", `cohort:${LEAD_27}`],
       targeted: [`cohort:${LEAD_27}`],
     });
+  });
+
+  it("parses the group query and builds a has or hasSome constraint", () => {
+    expect(parseAdminGroupQuery({ group: "  pathways  ", targeted: "1" })).toEqual({
+      group: "pathways",
+      targeted: true,
+    });
+    expect(parseAdminGroupQuery({ group: ["lead"], targeted: ["nope"] })).toEqual({
+      group: "lead",
+      targeted: false,
+    });
+    expect(visibilityConstraintForGroup(`cohort:${LEAD_27}`, true, cohorts)).toEqual({
+      has: `cohort:${LEAD_27}`,
+    });
+    expect(visibilityConstraintForGroup("pathways", false, cohorts)).toEqual({
+      hasSome: ["all_authenticated", "pathways", `cohort:${NORWAY}`, `cohort:${UK}`],
+    });
+    expect(visibilityConstraintForGroup("nope", true, cohorts)).toBeNull();
   });
 });

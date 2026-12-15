@@ -51,6 +51,9 @@ export default async function DirectoryProfilePage({
     notFound();
   }
 
+  const cohortLine =
+    member.cohortLabels.length > 0 ? member.cohortLabels.join(", ") : member.networkLabel;
+
   const details = [
     { label: "Network", value: member.networkLabel },
     { label: "Title", value: member.title },
@@ -71,7 +74,7 @@ export default async function DirectoryProfilePage({
       <div className="flex items-start gap-4">
         <MemberInitials initials={member.initials} size="lg" />
         <PageHeader
-          description={member.networkLabel}
+          description={cohortLine}
           eyebrow="Directory"
           title={member.displayName}
         />

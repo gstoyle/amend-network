@@ -9,9 +9,15 @@ import { cardClassName, formFieldClassName, formSurfaceClassName } from "@/compo
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { AdminGroupFilter } from "@/components/admin-group-filter";
 import { AuthDeniedError, requireRole } from "@/lib/auth/requireRole";
 import { loadSession } from "@/lib/auth/session";
-import { cohortNameMap } from "@/lib/cohorts/list";
+import {
+  cohortNameMap,
+  listCohortOptions,
+  parseAdminGroupQuery,
+  visibilityConstraintForGroup,
+} from "@/lib/cohorts/list";
 import { audienceLabel } from "@/lib/db/visibility";
 import { listAdminFolders } from "@/lib/resources/folders";
 import { listAdminResources } from "@/lib/resources/publish";
@@ -25,19 +31,26 @@ async function loadClaims() {
 export default async function AdminResourcesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{
+    error?: string;
+    group?: string | string[];
+    targeted?: string | string[];
+  }>;
 }) {
   const query = await searchParams;
+  const groupQuery = parseAdminGroupQuery(query);
   const claims = await loadClaims();
   let items;
   let folders;
   let cohortNames;
+  let cohorts;
   try {
     requireRole(claims, { admin: ["admin", "super_admin"], mfa: true });
-    [items, folders, cohortNames] = await Promise.all([
-      listAdminResources(claims),
+    [items, folders, cohortNames, cohorts] = await Promise.all([
+      listAdminResources(claims, groupQuery),
       listAdminFolders(claims),
       cohortNameMap(),
+      listCohortOptions({ includeArchived: true }),
     ]);
   } catch (error) {
     if (error instanceof AuthDeniedError) {
@@ -103,7 +116,18 @@ export default async function AdminResourcesPage({
           </ul>
         ) : null}
       </section>
+      <AdminGroupFilter
+        action="/admin/resources"
+        cohorts={cohorts}
+        group={groupQuery.group}
+        targeted={groupQuery.targeted}
+      />
       {items.length === 0 ? (
+        visibilityConstraintForGroup(groupQuery.group, groupQuery.targeted, cohorts) ? (
+          <section className={cn(cardClassName, "border-dashed p-6 text-center")}>
+            <h2 className="font-semibold text-foreground">Nothing published for this group yet.</h2>
+          </section>
+        ) : (
         <section className={cn(cardClassName, "border-dashed p-6 text-center")}>
           <h2 className="font-semibold text-foreground">No resources yet</h2>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -113,6 +137,7 @@ export default async function AdminResourcesPage({
           Publish a resource
         </Link>
         </section>
+        )
       ) : (
         <ul className="grid gap-3">
           {items.map((item) => {

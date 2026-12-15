@@ -8,6 +8,12 @@ import { migrator } from "@/lib/db/migrator";
 import { env } from "@/lib/env";
 import { listDirectory } from "@/lib/directory/list";
 import { saveDirectoryPrivacy } from "@/lib/directory/privacy";
+import {
+  cleanupCohortFixtures,
+  createCohort,
+  createCohortMember,
+  newCohortFixtures,
+} from "@/tests/helpers/cohort-fixtures";
 import { deleteDirectoryRowsForUserIds } from "@/tests/helpers/directory-cleanup";
 
 const MARKER = `dir-search-${randomUUID()}`;
@@ -241,5 +247,93 @@ describe("directory list/search (US2)", () => {
       return;
     }
     expect(result.members.map((row) => row.id)).not.toContain(leadId);
+  });
+
+  it("shows cohort labels, narrows to one cohort, and ignores a cohort outside the programme", async () => {
+    const fixtures = newCohortFixtures("dir-cohort");
+    try {
+      const cohortA = await createCohort(fixtures, { label: "april", programRole: "pathways" });
+      const cohortC = await createCohort(fixtures, { label: "sept", programRole: "pathways" });
+      const leadCohort = await createCohort(fixtures, { label: "lead", programRole: "lead" });
+      const viewer = await createCohortMember(fixtures, {
+        label: "viewer",
+        programRole: "pathways",
+        primaryCohortId: cohortA,
+      });
+      const memberA = await createCohortMember(fixtures, {
+        label: "ada",
+        programRole: "pathways",
+        primaryCohortId: cohortA,
+        extraCohortIds: [cohortC],
+      });
+      const memberC = await createCohortMember(fixtures, {
+        label: "grace",
+        programRole: "pathways",
+        primaryCohortId: cohortC,
+      });
+      const leadMember = await createCohortMember(fixtures, {
+        label: "lead",
+        programRole: "lead",
+        primaryCohortId: leadCohort,
+      });
+      for (const [userId, programRole] of [
+        [memberA, "pathways"],
+        [memberC, "pathways"],
+        [leadMember, "lead"],
+      ] as const) {
+        const saved = await saveDirectoryPrivacy(
+          sessionFor(userId, programRole),
+          { listing: true, showTitle: false, showDocAffiliation: false, showEmail: false },
+          auditCtx(),
+        );
+        expect(saved.ok).toBe(true);
+      }
+
+      const viewerSession = sessionFor(viewer, "pathways");
+      const open = await listDirectory(viewerSession, { q: "" });
+      expect(open.ok).toBe(true);
+      if (!open.ok) {
+        return;
+      }
+      const byId = new Map(open.members.map((row) => [row.id, row] as const));
+      expect(byId.has(memberA)).toBe(true);
+      expect(byId.has(memberC)).toBe(true);
+      expect(byId.has(leadMember)).toBe(false);
+      const april = fixtures.marker + "-april";
+      const sept = fixtures.marker + "-sept";
+      expect(byId.get(memberA)?.cohortLabels).toEqual([april, sept].sort((a, b) => a.localeCompare(b)));
+      expect(byId.get(memberC)?.cohortLabels).toEqual([sept]);
+      expect(open.cohorts.map((row) => row.id)).toContain(cohortA);
+      expect(open.cohorts.map((row) => row.id)).not.toContain(leadCohort);
+
+      const narrowed = await listDirectory(viewerSession, { cohort: cohortA });
+      expect(narrowed.ok).toBe(true);
+      if (!narrowed.ok) {
+        return;
+      }
+      const narrowedIds = narrowed.members.map((row) => row.id);
+      expect(narrowedIds).toContain(memberA);
+      expect(narrowedIds).not.toContain(memberC);
+
+      const ignored = await listDirectory(viewerSession, { cohort: leadCohort });
+      expect(ignored.ok).toBe(true);
+      if (!ignored.ok) {
+        return;
+      }
+      expect(ignored.members.map((row) => row.id)).toEqual(
+        expect.arrayContaining([memberA, memberC]),
+      );
+
+      const byName = await listDirectory(viewerSession, { q: april });
+      expect(byName.ok).toBe(true);
+      if (!byName.ok) {
+        return;
+      }
+      expect(byName.members.map((row) => row.id)).toContain(memberA);
+      expect(byName.members.map((row) => row.id)).not.toContain(memberC);
+    } finally {
+      await deleteDirectoryRowsForUserIds(fixtures.userIds);
+      await cleanupCohortFixtures(fixtures);
+    }
   });
 });

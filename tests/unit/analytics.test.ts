@@ -193,4 +193,30 @@ describe("analytics tracker (T047 / FR-021)", () => {
       track("forum_post_created", { ...opaque, body: "Hello" } as never),
     ).toThrowError(/analytics payload/);
   });
+
+  it("rejects cohort names and accepts an opaque cohort id", () => {
+    const opaque = {
+      distinctId: "00000000-0000-4000-8000-000000000001",
+      programRole: "pathways",
+      adminRole: "none",
+    };
+    expect(() =>
+      track("directory_search", {
+        ...opaque,
+        cohortId: "00000000-0000-4000-8000-000000000099",
+      }),
+    ).not.toThrow();
+    expect(() =>
+      track("directory_search", {
+        ...opaque,
+        cohort: "Norway April 27",
+      } as never),
+    ).toThrowError(/analytics payload/);
+    expect(() =>
+      track("directory_search", {
+        ...opaque,
+        cohortName: "Norway April 27",
+      } as never),
+    ).toThrowError(/analytics payload/);
+  });
 });

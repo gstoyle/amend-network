@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { AUTH_FAILURE_MESSAGE } from "@/lib/auth/errors";
+import { cohortToken } from "@/lib/db/visibility";
 import { migrator } from "@/lib/db/migrator";
 import { grantFile } from "@/lib/resources/download";
 import {
@@ -9,7 +10,12 @@ import {
   updateResource,
 } from "@/lib/resources/edit";
 import { getResource } from "@/lib/resources/list";
-import { mintIngestSlots, publishResource } from "@/lib/resources/publish";
+import { listAdminResources, mintIngestSlots, publishResource } from "@/lib/resources/publish";
+import {
+  cleanupCohortFixtures,
+  createCohort,
+  newCohortFixtures,
+} from "@/tests/helpers/cohort-fixtures";
 import { deleteObject, getObjectBytes, putObject } from "@/lib/storage/client";
 import { claimsFor } from "@/tests/helpers/prd-matrix";
 
@@ -327,5 +333,69 @@ describe("admin resource edit and replace (US6 / FR-016)", () => {
 
     const unchanged = await migrator.resource.findUnique({ where: { id: originalId } });
     expect(unchanged?.title).toBe(`${MARKER}-ind-edited`);
+  });
+
+  it("filters by what a group can see, and by items aimed at that group, once each", async () => {
+    const fixtures = newCohortFixtures("res-group");
+    try {
+      const cohortA = await createCohort(fixtures, { label: "a", programRole: "pathways" });
+      const cohortC = await createCohort(fixtures, { label: "c", programRole: "pathways" });
+      const rows: Array<[string, string[]]> = [
+        ["everyone", ["all_authenticated"]],
+        ["programme", ["pathways"]],
+        ["cohort-a", [cohortToken(cohortA)]],
+        ["both", [cohortToken(cohortA), cohortToken(cohortC)]],
+        ["cohort-c", [cohortToken(cohortC)]],
+        ["lead", ["lead"]],
+      ];
+      for (const [label, visibility] of rows) {
+        const id = randomUUID();
+        createdIds.push(id);
+        await migrator.resource.create({
+          data: {
+            id,
+            title: `${MARKER}-${label}`,
+            previewText: "Preview",
+            sourceLabel: "Amend",
+            tags: [],
+            fileObjectKey: `resources/${id}/file`,
+            fileSizeBytes: BigInt(1),
+            fileMimeType: "application/pdf",
+            visibility,
+            uploadedBy: adminSession().userId,
+          },
+        });
+      }
+      const titles = async (group: string, targeted = false) => {
+        const listed = await listAdminResources(adminSession(), { group, targeted });
+        return listed
+          .filter((row) => row.title.startsWith(`${MARKER}-`))
+          .map((row) => row.title)
+          .sort();
+      };
+      const named = (...labels: string[]) => labels.map((label) => `${MARKER}-${label}`).sort();
+
+      expect(await titles(cohortToken(cohortA))).toEqual(
+        named("everyone", "programme", "cohort-a", "both"),
+      );
+      expect(await titles(cohortToken(cohortA), true)).toEqual(named("cohort-a", "both"));
+      expect(
+        (await listAdminResources(adminSession(), { group: cohortToken(cohortA) })).filter(
+          (row) => row.title === `${MARKER}-both`,
+        ),
+      ).toHaveLength(1);
+      expect(await titles("pathways")).toEqual(
+        named("everyone", "programme", "cohort-a", "both", "cohort-c"),
+      );
+      expect(await titles("pathways", true)).toEqual(
+        named("programme", "cohort-a", "both", "cohort-c"),
+      );
+      expect(await titles("lead")).toEqual(named("everyone", "lead"));
+      expect(await titles("not-a-group")).toEqual(
+        named("everyone", "programme", "cohort-a", "both", "cohort-c", "lead"),
+      );
+    } finally {
+      await cleanupCohortFixtures(fixtures);
+    }
   });
 });

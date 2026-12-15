@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { z } from "zod";
 import { withRls } from "@/lib/db/rls";
 import {
   cohortIdFromToken,
@@ -86,4 +87,67 @@ export function audienceTokensForGroup(
     return null;
   }
   return { reach: ["all_authenticated", cohort.programRole, token], targeted: [token] };
+}
+
+export type AdminGroupQuery = {
+  group?: string;
+  targeted: boolean;
+};
+
+const groupQuerySchema = z.object({
+  group: z.union([z.string(), z.array(z.string())]).optional(),
+  targeted: z.union([z.string(), z.array(z.string())]).optional(),
+});
+
+function firstString(value: string | string[] | undefined): string | undefined {
+  const raw = Array.isArray(value) ? value[0] : value;
+  const trimmed = raw?.trim();
+  return trimmed ? trimmed : undefined;
+}
+
+/** `?group=&targeted=1`. An unknown group is omitted, which means no filter. */
+export function parseAdminGroupQuery(input: {
+  group?: string | string[];
+  targeted?: string | string[];
+}): AdminGroupQuery {
+  const parsed = groupQuerySchema.safeParse(input);
+  if (!parsed.success) {
+    return { targeted: false };
+  }
+  const targeted = firstString(parsed.data.targeted);
+  return {
+    group: firstString(parsed.data.group),
+    targeted: targeted === "1" || targeted === "on" || targeted === "true",
+  };
+}
+
+/** Prisma `visibility` constraint. One token uses `has` (`@>`); several use `hasSome` (`&&`). */
+export function visibilityConstraintForGroup(
+  group: string | undefined,
+  targeted: boolean,
+  cohorts: readonly CohortOption[],
+): { has: string } | { hasSome: string[] } | null {
+  const audience = audienceTokensForGroup(group, cohorts);
+  if (!audience) {
+    return null;
+  }
+  if (!targeted) {
+    return { hasSome: [...audience.reach] };
+  }
+  if (audience.targeted.length === 1) {
+    return { has: audience.targeted[0] };
+  }
+  return { hasSome: [...audience.targeted] };
+}
+
+export async function adminVisibilityWhere(filter?: {
+  group?: string;
+  targeted?: boolean;
+}): Promise<{ visibility: { has: string } | { hasSome: string[] } } | Record<string, never>> {
+  if (!filter?.group) {
+    return {};
+  }
+  const cohorts = await listCohortOptions({ includeArchived: true });
+  const visibility = visibilityConstraintForGroup(filter.group, filter.targeted === true, cohorts);
+  return visibility ? { visibility } : {};
 }

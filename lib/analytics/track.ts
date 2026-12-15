@@ -26,6 +26,7 @@ export type AnalyticsPayload = {
   viewedUserId?: string;
   threadId?: string;
   postId?: string;
+  cohortId?: string;
 };
 
 const ALLOWED_KEYS = new Set([
@@ -39,6 +40,7 @@ const ALLOWED_KEYS = new Set([
   "viewedUserId",
   "threadId",
   "postId",
+  "cohortId",
 ]);
 const BLOCKED_KEYS = new Set([
   "email",
@@ -59,6 +61,8 @@ const BLOCKED_KEYS = new Set([
   "description",
   "location",
   "virtualLink",
+  "cohort",
+  "cohortname",
 ]);
 
 const ALLOWED_RSVP_STATUS = new Set<AnalyticsRsvpStatus>(["yes", "no", "maybe", "waitlist"]);

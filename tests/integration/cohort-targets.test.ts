@@ -5,6 +5,7 @@ import { createAnnouncement } from "@/lib/announcements/publish";
 import { migrator } from "@/lib/db/migrator";
 import { cohortToken, VISIBILITY_COHORT_UNAVAILABLE_MESSAGE } from "@/lib/db/visibility";
 import { updateEvent } from "@/lib/events/edit";
+import { createForumCategory } from "@/lib/forum/categories";
 import { createEvent } from "@/lib/events/publish";
 import { updateResource } from "@/lib/resources/edit";
 import { deleteAnnouncementsByHeadlinePrefix } from "@/tests/helpers/announcement-cleanup";
@@ -42,6 +43,7 @@ describe("cohort targets on publish and edit (014 FR-008, T028)", () => {
     await deleteAnnouncementsByHeadlinePrefix(`${MARKER}-`);
     await deleteEventsByTitlePrefix(`${MARKER}-`);
     await migrator.resource.deleteMany({ where: { title: { startsWith: `${MARKER}-` } } });
+    await migrator.forumCategory.deleteMany({ where: { slug: { startsWith: MARKER } } });
     await cleanupCohortFixtures(fixtures);
   });
 
@@ -146,5 +148,29 @@ describe("cohort targets on publish and edit (014 FR-008, T028)", () => {
 
     await migrator.resource.update({ where: { id }, data: { visibility: [active, archived] } });
     expect(await edit([active, archived])).toEqual({ ok: true, id });
+  });
+
+  it("forum rooms accept an active cohort and refuse an unknown or archived one", async () => {
+    const refused = { ok: false, error: VISIBILITY_COHORT_UNAVAILABLE_MESSAGE };
+    const room = (slug: string, visibility: string[]) =>
+      createForumCategory(adminSession(), {
+        name: "Trip room",
+        slug,
+        description: "A room for one cohort.",
+        visibility,
+        ip: IP,
+        userAgent: USER_AGENT,
+      });
+
+    expect(await room(`${MARKER}-unknown`, [unknown])).toEqual(refused);
+    expect(await room(`${MARKER}-archived`, [archived])).toEqual(refused);
+
+    const created = await room(`${MARKER}-active`, [active]);
+    expect(created.ok).toBe(true);
+    if (!created.ok) {
+      return;
+    }
+    const row = await migrator.forumCategory.findUnique({ where: { id: created.id } });
+    expect(row?.visibility).toEqual([active]);
   });
 });

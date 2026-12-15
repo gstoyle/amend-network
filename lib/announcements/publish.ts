@@ -4,6 +4,7 @@ import { writeAudit } from "@/lib/audit/write";
 import { requireRole } from "@/lib/auth/requireRole";
 import type { SessionClaims } from "@/lib/auth/types";
 import { withRls } from "@/lib/db/rls";
+import { adminVisibilityWhere } from "@/lib/cohorts/list";
 import { assertCohortTargets, isCohortTargetError } from "@/lib/db/visibility";
 import {
   assertAnnouncementBody,
@@ -183,9 +184,10 @@ export function derivedStatus(
 
 export async function listAdminAnnouncements(
   session: SessionClaims | null,
-  filter?: { status?: AdminAnnouncement["status"] },
+  filter?: { status?: AdminAnnouncement["status"]; group?: string; targeted?: boolean },
 ): Promise<AdminAnnouncement[]> {
   const claims = authorizeAdmin(session);
+  const where = await adminVisibilityWhere(filter);
   const rows = await withRls(
     {
       userId: claims.userId,
@@ -193,7 +195,11 @@ export async function listAdminAnnouncements(
       adminRole: claims.adminRole,
       status: claims.status,
     },
-    (tx) => tx.announcement.findMany({ orderBy: [{ activatesAt: "desc" }, { id: "desc" }] }),
+    (tx) =>
+      tx.announcement.findMany({
+        where,
+        orderBy: [{ activatesAt: "desc" }, { id: "desc" }],
+      }),
   );
   return rows
     .map((row) => ({

@@ -5,11 +5,17 @@ import { afterEach, describe, expect, it } from "vitest";
 import { AUTH_FAILURE_MESSAGE } from "@/lib/auth/errors";
 import { encryptPii, hmacEmailLookup } from "@/lib/crypto/pii";
 import { migrator } from "@/lib/db/migrator";
+import { cohortToken } from "@/lib/db/visibility";
 import { env } from "@/lib/env";
 import { cancelEvent } from "@/lib/events/cancel";
 import { updateEvent } from "@/lib/events/edit";
 import { listVisibleEvents } from "@/lib/events/list";
-import { createEvent } from "@/lib/events/publish";
+import { createEvent, listAdminEvents } from "@/lib/events/publish";
+import {
+  cleanupCohortFixtures,
+  createCohort,
+  newCohortFixtures,
+} from "@/tests/helpers/cohort-fixtures";
 import { setEventRsvp } from "@/lib/events/rsvp";
 import { deleteEventsByTitlePrefix } from "@/tests/helpers/event-cleanup";
 import { claimsFor } from "@/tests/helpers/prd-matrix";
@@ -273,5 +279,57 @@ describe("staff event edit and cancel (US4)", () => {
     await expect(
       cancelEvent(claimsFor("lead"), created.id, { ip: IP, userAgent: USER_AGENT }),
     ).rejects.toThrowError(AUTH_FAILURE_MESSAGE);
+  });
+
+  it("a moderator sees the same group filter as an admin, with each event once", async () => {
+    const fixtures = newCohortFixtures("evt-group");
+    try {
+      const cohortA = await createCohort(fixtures, { label: "a", programRole: "pathways" });
+      const cohortC = await createCohort(fixtures, { label: "c", programRole: "pathways" });
+      const window = startsEnds(72);
+      const rows: Array<[string, string[]]> = [
+        ["everyone", ["all_authenticated"]],
+        ["programme", ["pathways"]],
+        ["cohort-a", [cohortToken(cohortA)]],
+        ["both", [cohortToken(cohortA), cohortToken(cohortC)]],
+        ["lead", ["lead"]],
+      ];
+      for (const [label, visibility] of rows) {
+        const created = await createEvent(adminSession(), {
+          title: `${MARKER}-${label}`,
+          description: "Briefing",
+          visibility,
+          ...window,
+          ip: IP,
+          userAgent: USER_AGENT,
+        });
+        expect(created.ok).toBe(true);
+      }
+      const titles = async (
+        session: ReturnType<typeof adminSession>,
+        group: string,
+        targeted = false,
+      ) => {
+        const listed = await listAdminEvents(session, { group, targeted });
+        return listed
+          .filter((row) => row.title.startsWith(`${MARKER}-`))
+          .map((row) => row.title)
+          .sort();
+      };
+      const named = (...labels: string[]) => labels.map((label) => `${MARKER}-${label}`).sort();
+      const expected = named("everyone", "programme", "cohort-a", "both");
+      expect(await titles(adminSession(), cohortToken(cohortA))).toEqual(expected);
+      expect(await titles(moderatorSession(), cohortToken(cohortA))).toEqual(expected);
+      expect(await titles(moderatorSession(), cohortToken(cohortA), true)).toEqual(
+        named("cohort-a", "both"),
+      );
+      expect(
+        (await listAdminEvents(moderatorSession(), { group: cohortToken(cohortA) })).filter(
+          (row) => row.title === `${MARKER}-both`,
+        ),
+      ).toHaveLength(1);
+    } finally {
+      await cleanupCohortFixtures(fixtures);
+    }
   });
 });

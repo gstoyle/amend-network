@@ -24,23 +24,22 @@ throughout the PRD and ADR-0001.
 
 ## Q3 — Network Name list
 
-**Assumption (updated 2026-10-27):** Launch networks are **LEAD** and
+**Assumption (updated 2026-12-15):** Launch networks are **LEAD** and
 **Global Learning Experiences** trip groups. The programme name covers
 domestic and international experiences. The first group is
 `Norway & Northern Ireland | Fall 2026`. Further trips are additional
 `networks` rows that share the Global Learning Experiences program role.
 The stored role id remains `pathways`. Pathways to Change and
 International Immersion Program are earlier names for that same role,
-not separate audiences.
+not separate audiences. Admins and Super Admins manage cohorts (create,
+rename, archive, and extra memberships). An item targeted at a cohort
+stays hidden from other cohorts in the same programme. Programme-wide
+items are still shared. Cross-program membership is stored on
+`user_networks`. `users.program_role` remains the primary programme.
 
-**Revisit:** When a second trip is added, confirm whether trip-specific
-resources/announcements must stay hidden from other Global Learning
-Experiences trips (today, that content is shared across all groups in
-the programme). Cross-program membership (one email in Global Learning
-Experiences and LEAD) is stored on `user_networks`. `users.program_role`
-remains the primary programme for directory listing and registration.
-Dual membership is seeded for local/UAT testing; there is no admin UI
-to add it yet.
+**Revisit:** Whether new trip content should default to cohort-only
+(hidden from other groups on the same trip programme) awaits Amend
+confirmation. Until then, staff choose the audience on each item.
 
 **Previous assumption:** International Immersion Program and LEAD
 (2026-09-14). Before that, Pathways to Change and LEAD only for launch.

@@ -240,13 +240,13 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
     blocks: [
       {
         type: "p",
-        text: "The forum is a professional space. You only see programme rooms that match your roles, and only after you join the member directory. Posts show your first name and last initial — there is no anonymous “Member” byline. The all-members room is paused until Amend has moderation capacity. Staff can still see paused rooms in Forum admin and can moderate without listing themselves.",
+        text: "The forum is a professional space. You only see rooms that match your programme or a cohort you belong to, and only after you join the member directory. Posts show your first name and last initial — there is no anonymous “Member” byline. The all-members room is paused until Amend has moderation capacity. Staff can still see paused rooms in Forum admin and can moderate without listing themselves.",
       },
       { type: "h2", id: "rooms", text: "Rooms and threads" },
       {
         type: "ul",
         items: [
-          "Join the directory from Directory privacy, then open Forum to see programme rooms, a room to see threads, and a thread to read posts. There is no all-members room at launch.",
+          "Join the directory from Directory privacy, then open Forum. You see programme rooms and any cohort room you belong to, then a room’s threads, then posts. There is no all-members room at launch.",
           "Threads are two-level: the thread plus a flat list of posts. There are no nested replies and no @-mentions.",
           "Pinned threads stay at the top of a category. Locked threads cannot take new replies.",
           "Staff comments use the same name style as members. There is no Amend badge, and the name is not a directory link.",
@@ -297,7 +297,7 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
       { type: "h2", id: "search", text: "Search" },
       {
         type: "p",
-        text: `Search uses name, and only the optional fields that person has shown. A hidden title or DOC affiliation cannot be used to find them. You see people in your programme who opted in. If you belong to both ${GLOBAL_LEARNING} and LEAD, you see listed people from both. Staff who may view both programmes still do not see a field the member hid.`,
+        text: `Search uses name, cohort, and only the optional fields that person has shown. A hidden title or DOC affiliation cannot be used to find them. You see people in your programme who opted in, with the cohort names you are allowed to see. Filter the list to one of those cohorts. If you belong to both ${GLOBAL_LEARNING} and LEAD, you see listed people from both. Staff who may view both programmes still do not see a field the member hid.`,
       },
       { type: "h2", id: "privacy", text: "Your privacy controls" },
       {
@@ -324,6 +324,46 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
     ],
   },
   {
+    slug: "cohorts",
+    title: "Cohorts",
+    summary: "Trip groups inside a programme, cohort-only items, cohort rooms, and the directory filter.",
+    category: "community",
+    audience: "member",
+    keywords: ["cohort", "trip", "group", "room", "directory", "filter"],
+    blocks: [
+      {
+        type: "p",
+        text: `A cohort is a trip or working group inside one programme (${GLOBAL_LEARNING} or LEAD). You belong to the cohort staff assigned, plus your programme. You do not see another programme’s cohorts.`,
+      },
+      { type: "h2", id: "cohort-items", text: "Cohort-only items" },
+      {
+        type: "ul",
+        items: [
+          "Resources, events, and announcements can be for everyone, for your whole programme, or for one cohort.",
+          "A cohort-only item appears only if you are in that cohort. Other trips in the same programme do not see it.",
+          "Programme-wide items are still shared with everyone in that programme.",
+        ],
+      },
+      { type: "h2", id: "cohort-rooms", text: "Cohort rooms" },
+      {
+        type: "p",
+        text: "Forum rooms can be for a programme or for one of its cohorts. Join the directory, then open a room only if you belong to its audience. Cross-programme rooms stay paused. There is no all-members room.",
+      },
+      { type: "h2", id: "cohort-directory", text: "Directory filter" },
+      {
+        type: "p",
+        text: "Listed members show the cohort names you are allowed to see. On Directory, choose a cohort to narrow the list, or search by a cohort name. A cohort outside your programmes is ignored.",
+      },
+      {
+        type: "links",
+        items: [
+          { href: "/app/directory", label: "Directory" },
+          { href: "/app/forum", label: "Forum" },
+        ],
+      },
+    ],
+  },
+  {
     slug: "your-account",
     title: "Your account",
     summary: "Roles, MFA for staff, sessions, and why the product never asks you to prove a role in the browser.",
@@ -342,7 +382,7 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
           `${GLOBAL_LEARNING} members see ${GLOBAL_LEARNING}-only items and items published for all members.`,
           "LEAD members see LEAD-only items and items published for all members.",
           `Members of both programmes see ${GLOBAL_LEARNING} and LEAD items.`,
-          "Forum rooms are programme-only at launch. Join the directory to use them.",
+          "Forum rooms are for a programme or one of its cohorts. Join the directory to use them.",
           "Staff with an administrative role also reach Admin from the account area. Authenticator setup is optional.",
         ],
       },
@@ -439,7 +479,7 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
     blocks: [
       {
         type: "p",
-        text: `Content visibility is a list of tokens: all authenticated members, ${GLOBAL_LEARNING}, and/or LEAD. Do not invent a special-case role branch in a page. If someone cannot see an item, it is because their roles do not intersect that list.`,
+        text: `Content visibility is a list of tokens: all authenticated members, ${GLOBAL_LEARNING}, LEAD, and/or a specific cohort. Do not invent a special-case role branch in a page. If someone cannot see an item, it is because their roles do not intersect that list.`,
       },
       { type: "h2", id: "resources-events", text: "Resources and events" },
       {
@@ -476,7 +516,7 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
     blocks: [
       {
         type: "p",
-        text: `Moderators, Admins, and Super Admins can hide or delete posts and lock or pin threads. Category create is limited to Admin and Super Admin. New rooms are ${GLOBAL_LEARNING} and/or LEAD only — the all-members room is paused. Members must join the directory to read or post. Staff can moderate and post without listing. Every byline is first name plus last initial; there is no anonymous label.`,
+        text: `Moderators, Admins, and Super Admins can hide or delete posts and lock or pin threads. Category create is limited to Admin and Super Admin. New rooms are ${GLOBAL_LEARNING}, LEAD, or one cohort in that programme — the all-members room is paused. Members must join the directory and belong to the room’s audience to read or post. Staff can moderate and post without listing. Every byline is first name plus last initial; there is no anonymous label.`,
       },
       { type: "h2", id: "queue", text: "Flag queue" },
       {
@@ -503,6 +543,54 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
         items: [
           { href: "/admin/forum", label: "Forum admin" },
           { href: "/admin/forum/flags", label: "Flag queue" },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "managing-cohorts",
+    title: "Managing cohorts",
+    summary: "Create and archive cohorts, assign members, target content, and filter admin lists by group.",
+    category: "staff",
+    audience: "staff",
+    keywords: ["cohort", "archive", "membership", "target", "group", "filter"],
+    blocks: [
+      {
+        type: "p",
+        text: `A cohort is a named group inside ${GLOBAL_LEARNING} or LEAD. Admins and Super Admins manage cohorts. Moderators can use the events group filter; they cannot create cohorts or publish resources and announcements.`,
+      },
+      { type: "h2", id: "manage", text: "Cohorts and memberships" },
+      {
+        type: "ul",
+        items: [
+          "Open Admin → Cohorts. Create a cohort with a unique name and exactly one programme.",
+          "Rename a cohort in place. Content keeps its cohort target.",
+          "Archive a cohort to stop new targeting. People already in it stay members. Unarchive to use it again.",
+          "Add or remove members from the cohort page. The member’s primary programme does not change.",
+        ],
+      },
+      { type: "h2", id: "target", text: "Targeting" },
+      {
+        type: "p",
+        text: `When you publish a resource, event, announcement, or forum room, choose the programme and any of its cohorts. An archived cohort cannot be newly selected. Resources, events, and announcements may still include everyone. Forum rooms cannot — the all-members room stays paused.`,
+      },
+      { type: "h2", id: "filter", text: "Admin group filter" },
+      {
+        type: "p",
+        text: "On Resources, Events, and Announcements, filter the list by a programme or cohort. Leave Targeted only off to see what that group can see, including everyone and the programme. Turn it on to see items aimed at that group. The filter does not change who may view the item.",
+      },
+      {
+        type: "callout",
+        tone: "note",
+        title: "Names stay in the product",
+        text: "Cohort names appear in the admin lists and the member directory. Analytics still receives opaque ids and role labels only.",
+      },
+      {
+        type: "links",
+        items: [
+          { href: "/admin/cohorts", label: "Cohorts" },
+          { href: "/admin/resources", label: "Resources" },
+          { href: "/admin/events", label: "Events" },
         ],
       },
     ],

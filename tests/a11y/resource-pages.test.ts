@@ -1,5 +1,8 @@
 import axe from "axe-core";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
+import { AdminGroupFilter } from "@/components/admin-group-filter";
 
 async function expectNoViolations(title: string, body: string): Promise<void> {
   document.documentElement.lang = "en";
@@ -172,5 +175,37 @@ describe("axe-core on resource library pages (T044)", () => {
         </form>
       </main>`,
     );
+  });
+
+  it("admin lists offer a labelled group filter with archived cohorts marked (T046)", async () => {
+    const markup = renderToStaticMarkup(
+      createElement(AdminGroupFilter, {
+        action: "/admin/resources",
+        cohorts: [
+          {
+            id: "00000000-0000-4000-8000-000000000001",
+            name: "Norway April 27",
+            programRole: "pathways",
+            archived: false,
+          },
+          {
+            id: "00000000-0000-4000-8000-000000000002",
+            name: "Norway Spring 25",
+            programRole: "pathways",
+            archived: true,
+          },
+        ],
+        group: "cohort:00000000-0000-4000-8000-000000000002",
+        targeted: true,
+      }),
+    );
+    await expectNoViolations(
+      "Resources",
+      `<main><h1>Resources</h1>${markup}<h2>Nothing published for this group yet.</h2></main>`,
+    );
+    expect(document.body.textContent).toContain("Norway Spring 25 (archived)");
+    expect(document.querySelector("label[for='admin-group']")?.textContent).toBe("Group");
+    expect(document.body.textContent).toContain("Targeted only");
+    expect(document.querySelector("form[method='get'][action='/admin/resources']")).not.toBeNull();
   });
 });

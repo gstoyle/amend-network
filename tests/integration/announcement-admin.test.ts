@@ -7,7 +7,13 @@ import {
   createAnnouncement,
   listAdminAnnouncements,
 } from "@/lib/announcements/publish";
+import { cohortToken } from "@/lib/db/visibility";
 import { migrator } from "@/lib/db/migrator";
+import {
+  cleanupCohortFixtures,
+  createCohort,
+  newCohortFixtures,
+} from "@/tests/helpers/cohort-fixtures";
 import { deleteAnnouncementsByHeadlinePrefix } from "@/tests/helpers/announcement-cleanup";
 import { claimsFor } from "@/tests/helpers/prd-matrix";
 
@@ -162,5 +168,55 @@ describe("admin announcement queue, edit, withdraw (US4)", () => {
     await expect(
       withdrawAnnouncement(claimsFor("moderator"), created.id, { ip: IP, userAgent: USER_AGENT }),
     ).rejects.toThrowError(AUTH_FAILURE_MESSAGE);
+  });
+
+  it("filters by what a group can see, and by items aimed at that group, once each", async () => {
+    const fixtures = newCohortFixtures("ann-group");
+    try {
+      const cohortA = await createCohort(fixtures, { label: "a", programRole: "pathways" });
+      const cohortC = await createCohort(fixtures, { label: "c", programRole: "pathways" });
+      const rows: Array<[string, string[]]> = [
+        ["everyone", ["all_authenticated"]],
+        ["programme", ["pathways"]],
+        ["cohort-a", [cohortToken(cohortA)]],
+        ["both", [cohortToken(cohortA), cohortToken(cohortC)]],
+        ["lead", ["lead"]],
+      ];
+      for (const [label, visibility] of rows) {
+        const created = await createAnnouncement(adminSession(), {
+          headline: `${MARKER}-${label}`,
+          body: "Notice",
+          visibility,
+          activatesAt: new Date(Date.now() - 60_000),
+          expiresAt: new Date(Date.now() + 60 * 60_000),
+          ip: IP,
+          userAgent: USER_AGENT,
+        });
+        expect(created.ok).toBe(true);
+        if (created.ok) {
+          createdIds.push(created.id);
+        }
+      }
+      const titles = async (group: string, targeted = false) => {
+        const listed = await listAdminAnnouncements(adminSession(), { group, targeted });
+        return listed
+          .filter((row) => row.headline.startsWith(`${MARKER}-`))
+          .map((row) => row.headline)
+          .sort();
+      };
+      const named = (...labels: string[]) => labels.map((label) => `${MARKER}-${label}`).sort();
+      expect(await titles(cohortToken(cohortA))).toEqual(
+        named("everyone", "programme", "cohort-a", "both"),
+      );
+      expect(await titles(cohortToken(cohortA), true)).toEqual(named("cohort-a", "both"));
+      expect(
+        (await listAdminAnnouncements(adminSession(), { group: cohortToken(cohortA) })).filter(
+          (row) => row.headline === `${MARKER}-both`,
+        ),
+      ).toHaveLength(1);
+      expect(await titles("pathways", true)).toEqual(named("programme", "cohort-a", "both"));
+    } finally {
+      await cleanupCohortFixtures(fixtures);
+    }
   });
 });

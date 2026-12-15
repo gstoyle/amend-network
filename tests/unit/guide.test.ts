@@ -13,7 +13,9 @@ describe("guide catalog", () => {
     const slugs = listVisibleGuideArticles(claims).map((article) => article.slug);
     expect(slugs).toContain("signing-in");
     expect(slugs).toContain("forum");
+    expect(slugs).toContain("cohorts");
     expect(slugs).not.toContain("staff-overview");
+    expect(slugs).not.toContain("managing-cohorts");
     expect(slugs).not.toContain("analytics-and-audit");
     expect(getVisibleGuideArticle(claims, "staff-overview")).toBeNull();
   });
@@ -32,6 +34,7 @@ describe("guide catalog", () => {
     const claims = claimsFor("admin")!;
     expect(getVisibleGuideArticle(claims, "publishing")?.title).toMatch(/Publishing/);
     expect(getVisibleGuideArticle(claims, "analytics-and-audit")).not.toBeNull();
+    expect(getVisibleGuideArticle(claims, "managing-cohorts")?.title).toMatch(/Managing cohorts/);
   });
 
   it("search matches keywords and ignores articles the caller cannot see", () => {
@@ -71,6 +74,11 @@ describe("guide catalog", () => {
     expect(directory).toMatch(/access to the forum/);
     expect(directory).toMatch(/Staff-only Amend accounts/);
 
+    const cohorts = JSON.stringify(getVisibleGuideArticle(member, "cohorts"));
+    expect(cohorts).toMatch(/cohort-only item/);
+    expect(cohorts).toMatch(/one of its cohorts/);
+    expect(cohorts).toMatch(/choose a cohort/i);
+
     const account = JSON.stringify(getVisibleGuideArticle(member, "your-account"));
     expect(account).toMatch(/Global Learning Experiences/);
     expect(account).toMatch(/both programmes/);
@@ -78,5 +86,10 @@ describe("guide catalog", () => {
     const publishing = JSON.stringify(getVisibleGuideArticle(claimsFor("admin")!, "publishing"));
     expect(publishing).toMatch(/Shared by members/);
     expect(publishing).toMatch(/all-members room is paused/);
+
+    const managing = JSON.stringify(getVisibleGuideArticle(claimsFor("admin")!, "managing-cohorts"));
+    expect(managing).toMatch(/unique name/);
+    expect(managing).toMatch(/Targeted only/);
+    expect(managing).toMatch(/opaque ids/);
   });
 });

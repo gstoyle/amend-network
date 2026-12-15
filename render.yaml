@@ -29,10 +29,23 @@ services:
         value: "24"
       - key: HOSTNAME
         value: "0.0.0.0"
+      # json until SMTP_* and EMAIL_FROM are set in the Dashboard; then smtp.
       - key: EMAIL_TRANSPORT
-        value: json
+        sync: false
       - key: EMAIL_JSON_DIR
         value: /tmp/amend-mail
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_SECURITY
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
       - key: DATABASE_URL
         fromDatabase:
           name: amend-network-db

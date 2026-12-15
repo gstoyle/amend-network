@@ -4,30 +4,27 @@ import { auth } from "@/auth";
 import { createCategoryAction } from "@/app/(admin)/admin/forum/actions";
 import { PageHeader } from "@/components/page-header";
 import { SectionHeader } from "@/components/section-header";
+import { VisibilityFieldset } from "@/components/visibility-fieldset";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   cardClassName,
   formFieldClassName,
   formGridClassName,
-  formInsetClassName,
   formSurfaceClassName,
 } from "@/components/ui/card";
-import { checkboxClassName, controlClassName, Input } from "@/components/ui/input";
+import { controlClassName, Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AuthDeniedError, requireRole } from "@/lib/auth/requireRole";
 import { loadSession } from "@/lib/auth/session";
-import { cohortNameMap } from "@/lib/cohorts/list";
+import { cohortNameMap, listCohortOptions, type CohortOption } from "@/lib/cohorts/list";
 import type { CohortNames } from "@/lib/db/visibility";
 import { listAdminCategories } from "@/lib/forum/categories";
 import {
   FORUM_CATEGORY_ADMIN_ROLES,
   FORUM_STAFF_ROLES,
 } from "@/lib/forum/staff";
-import {
-  FORUM_CATEGORY_VISIBILITY_OPTIONS,
-  forumCategoryAudience,
-} from "@/lib/forum/validate";
+import { forumCategoryAudience } from "@/lib/forum/validate";
 import { cn } from "@/lib/utils";
 
 export default async function AdminForumPage({
@@ -41,13 +38,15 @@ export default async function AdminForumPage({
   let canManageCategories = false;
   let categories: Awaited<ReturnType<typeof listAdminCategories>> = [];
   let cohortNames: CohortNames = new Map();
+  let cohorts: CohortOption[] = [];
   try {
     const authorized = requireRole(claims, { admin: [...FORUM_STAFF_ROLES], mfa: true });
     canManageCategories = FORUM_CATEGORY_ADMIN_ROLES.includes(authorized.adminRole);
     if (canManageCategories) {
-      [categories, cohortNames] = await Promise.all([
+      [categories, cohortNames, cohorts] = await Promise.all([
         listAdminCategories(authorized),
         cohortNameMap(),
+        listCohortOptions({ includeArchived: true }),
       ]);
     }
   } catch (error) {
@@ -68,7 +67,7 @@ export default async function AdminForumPage({
             Open flags
           </Link>
         }
-        description="Programme-specific rooms only. The all-members room is paused."
+        description="Rooms for a programme or one of its cohorts. The all-members room is paused."
         eyebrow="Administration"
         title="Forum"
       />
@@ -86,8 +85,8 @@ export default async function AdminForumPage({
             <div className="lg:col-span-2">
               <h2 className="text-lg font-semibold text-foreground">Create a category</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Choose a short name, URL slug, description, and programme audience.
-                Cross-programme rooms are paused.
+                Choose a short name, URL slug, description, and who can see the room.
+                Cross-programme rooms stay paused.
               </p>
             </div>
             <div className={formFieldClassName}>
@@ -109,22 +108,12 @@ export default async function AdminForumPage({
                 rows={3}
               />
             </div>
-            <fieldset className={cn(formInsetClassName, "lg:col-span-2")}>
-              <legend className="text-sm font-medium text-foreground">Visibility</legend>
-              <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1">
-                {FORUM_CATEGORY_VISIBILITY_OPTIONS.map((option) => (
-                  <label className="flex min-h-touch items-center gap-2 text-sm text-foreground" key={option.value}>
-                    <input
-                      className={checkboxClassName}
-                      name="visibility"
-                      type="checkbox"
-                      value={option.value}
-                    />
-                    {option.label}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+            <VisibilityFieldset
+              className="lg:col-span-2"
+              cohorts={cohorts}
+              includeEveryone={false}
+              selected={[]}
+            />
             <Button className="justify-self-start lg:col-span-2" type="submit">
               Create category
             </Button>

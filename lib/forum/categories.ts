@@ -3,6 +3,7 @@ import { writeAudit } from "@/lib/audit/write";
 import { requireRole } from "@/lib/auth/requireRole";
 import type { SessionClaims } from "@/lib/auth/types";
 import { withRls } from "@/lib/db/rls";
+import { assertCohortTargets } from "@/lib/db/visibility";
 import {
   FORUM_CATEGORY_ADMIN_ROLES,
   actorRole,
@@ -48,6 +49,7 @@ export async function createForumCategory(
   const id = randomUUID();
   try {
     await withRls(rlsContext(claims), async (tx) => {
+      await assertCohortTargets(tx, visibility);
       const last = await tx.forumCategory.findFirst({
         orderBy: { sortOrder: "desc" },
         select: { sortOrder: true },

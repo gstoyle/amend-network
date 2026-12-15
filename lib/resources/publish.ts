@@ -5,6 +5,7 @@ import { requireRole } from "@/lib/auth/requireRole";
 import type { SessionClaims } from "@/lib/auth/types";
 import { visibilityTokensSchema } from "@/lib/db/program-labels";
 import { withRls } from "@/lib/db/rls";
+import { adminVisibilityWhere } from "@/lib/cohorts/list";
 import { assertCohortTargets, isCohortTargetError } from "@/lib/db/visibility";
 import { parseOptionalFolderId, RESOURCE_SOURCES } from "@/lib/resources/labels";
 import { scanBytes } from "@/lib/scan/clamav";
@@ -214,9 +215,13 @@ export async function mintIngestSlots(
 
 export async function listAdminResources(
   session: SessionClaims | null,
-  options: Pick<PublishInput, "clientAdminRole" | "clientMfaSatisfied"> = {},
+  options: Pick<PublishInput, "clientAdminRole" | "clientMfaSatisfied"> & {
+    group?: string;
+    targeted?: boolean;
+  } = {},
 ): Promise<AdminResourceListItem[]> {
   const claims = authorizePublisher(session, options);
+  const where = await adminVisibilityWhere(options);
   return withRls(
     {
       userId: claims.userId,
@@ -226,6 +231,7 @@ export async function listAdminResources(
     },
     async (tx) => {
       const rows = await tx.resource.findMany({
+        where,
         orderBy: { createdAt: "desc" },
         select: {
           id: true,

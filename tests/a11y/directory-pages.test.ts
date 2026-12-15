@@ -54,6 +54,11 @@ describe("axe-core on directory pages (T035)", () => {
         <form action="/app/directory" method="get">
           <label for="directory-search">Search members</label>
           <input id="directory-search" maxlength="200" name="q" type="search" />
+          <label for="directory-cohort">Cohort</label>
+          <select id="directory-cohort" name="cohort">
+            <option value="">All cohorts</option>
+            <option value="c1">Norway April 27</option>
+          </select>
           <p role="alert">Try again later.</p>
           <button type="submit">Search</button>
         </form>
@@ -71,6 +76,11 @@ describe("axe-core on directory pages (T035)", () => {
         <form action="/app/directory" method="get">
           <label for="directory-search">Search members</label>
           <input id="directory-search" name="q" type="search" />
+          <label for="directory-cohort">Cohort</label>
+          <select id="directory-cohort" name="cohort">
+            <option value="">All cohorts</option>
+            <option value="c1">Norway April 27</option>
+          </select>
           <button type="submit">Search</button>
         </form>
         <ul>
@@ -79,7 +89,7 @@ describe("axe-core on directory pages (T035)", () => {
               <span aria-hidden="true">AS</span>
               <a href="/app/directory/example">Ada Subject</a>
             </p>
-            <p>Norway & Northern Ireland | Fall 2026</p>
+            <p>Norway April 27</p>
           </li>
         </ul>
       </main>`,

@@ -77,6 +77,31 @@ describe("axe-core on cohort admin pages (014 T018)", () => {
     expect(document.querySelectorAll("fieldset legend")).toHaveLength(3);
     expect(document.body.textContent).toContain("Norway Spring 25 (archived)");
     expect(document.body.textContent).not.toContain("Old trip");
+    expect(document.body.textContent).toContain("Everyone signed in");
+  });
+
+  it("forum category visibility omits the paused all-members option (014 T039)", async () => {
+    const markup = renderToStaticMarkup(
+      createElement(VisibilityFieldset, {
+        cohorts: [
+          {
+            id: "00000000-0000-4000-8000-000000000002",
+            name: "Norway April 27",
+            programRole: "pathways",
+            archived: false,
+          },
+        ],
+        includeEveryone: false,
+        selected: [],
+      }),
+    );
+    await expectNoViolations(
+      "Forum",
+      `<main><h1>Forum</h1><form>${markup}<button type="submit">Create category</button></form></main>`,
+    );
+    expect(document.body.textContent).toContain("All of Global Learning Experiences");
+    expect(document.body.textContent).toContain("Norway April 27");
+    expect(document.body.textContent).not.toContain("Everyone signed in");
   });
 
   it("/admin/cohorts/[id] lists members with named remove buttons", async () => {

@@ -81,6 +81,7 @@ function ctx(
 describe("forum RLS", () => {
   const categoryIds: string[] = [];
   const memberIds: string[] = [];
+  const networkIds: string[] = [];
 
   async function insertMember(directoryVisible: boolean): Promise<string> {
     const id = randomUUID();
@@ -92,6 +93,36 @@ describe("forum RLS", () => {
         passwordHash: await hashPassword(env().SEED_PASSWORD),
         firstNameEncrypted: encryptPii("Ada"),
         lastNameEncrypted: encryptPii("Lovelace"),
+        programRole: "pathways",
+        adminRole: "none",
+        status: "active",
+        directoryVisible,
+      },
+    });
+    memberIds.push(id);
+    return id;
+  }
+
+  async function insertCohort(label: string): Promise<string> {
+    const row = await migrator.network.create({
+      data: { name: `${MARKER}-${label}-${randomUUID().slice(0, 8)}`, programRole: "pathways" },
+      select: { id: true },
+    });
+    networkIds.push(row.id);
+    return row.id;
+  }
+
+  async function insertCohortMember(cohortId: string, directoryVisible: boolean): Promise<string> {
+    const id = randomUUID();
+    await migrator.user.create({
+      data: {
+        id,
+        emailLookup: hmacEmailLookup(`${MARKER}-${id}@example.com`),
+        emailEncrypted: encryptPii(`${MARKER}-${id}@example.com`),
+        passwordHash: await hashPassword(env().SEED_PASSWORD),
+        firstNameEncrypted: encryptPii("Ada"),
+        lastNameEncrypted: encryptPii("Lovelace"),
+        networkId: cohortId,
         programRole: "pathways",
         adminRole: "none",
         status: "active",
@@ -120,6 +151,9 @@ describe("forum RLS", () => {
     }
     for (const id of memberIds.splice(0)) {
       await migrator.user.delete({ where: { id } });
+    }
+    if (networkIds.length > 0) {
+      await migrator.network.deleteMany({ where: { id: { in: networkIds.splice(0) } } });
     }
   });
 
@@ -326,6 +360,91 @@ describe("forum RLS", () => {
         }),
       ),
     ).rejects.toSatisfy(isRlsDenied);
+  });
+
+  it("a listed cohort member can post in that room; another cohort cannot see or post; an unlisted member cannot post; a moderator can hide the post", async () => {
+    const cohortA = await insertCohort("a");
+    const cohortC = await insertCohort("c");
+    const categoryId = await insertCategory([`cohort:${cohortA}`]);
+    categoryIds.push(categoryId);
+    const listed = await insertCohortMember(cohortA, true);
+    const other = await insertCohortMember(cohortC, true);
+    const unlisted = await insertCohortMember(cohortA, false);
+
+    const seenByListed = await withRls(ctx("pathways", listed), (tx) =>
+      tx.forumCategory.findMany({ where: { id: categoryId } }),
+    );
+    const seenByOther = await withRls(ctx("pathways", other), (tx) =>
+      tx.forumCategory.findMany({ where: { id: categoryId } }),
+    );
+    expect(seenByListed).toHaveLength(1);
+    expect(seenByOther).toEqual([]);
+
+    const threadId = randomUUID();
+    await withRls(ctx("pathways", listed), (tx) =>
+      tx.forumThread.create({
+        data: {
+          id: threadId,
+          categoryId,
+          authorId: listed,
+          authorLabel: "Ada L.",
+          title: `${MARKER}-cohort-thread`,
+          lastPostedAt: new Date(),
+        },
+      }),
+    );
+    const threadsForOther = await withRls(ctx("pathways", other), (tx) =>
+      tx.forumThread.findMany({ where: { id: threadId } }),
+    );
+    expect(threadsForOther).toEqual([]);
+
+    const postId = randomUUID();
+    await withRls(ctx("pathways", listed), (tx) =>
+      tx.forumPost.create({
+        data: {
+          id: postId,
+          threadId,
+          authorId: listed,
+          authorLabel: "Ada L.",
+          body: "Hello from the cohort",
+        },
+      }),
+    );
+
+    await expect(
+      withRls(ctx("pathways", other), (tx) =>
+        tx.forumThread.create({
+          data: {
+            categoryId,
+            authorId: other,
+            authorLabel: "Ada L.",
+            title: "Should not land",
+            lastPostedAt: new Date(),
+          },
+        }),
+      ),
+    ).rejects.toSatisfy(isRlsDenied);
+    await expect(
+      withRls(ctx("pathways", unlisted), (tx) =>
+        tx.forumPost.create({
+          data: {
+            threadId,
+            authorId: unlisted,
+            authorLabel: "Ada L.",
+            body: "Not listed",
+          },
+        }),
+      ),
+    ).rejects.toSatisfy(isRlsDenied);
+
+    await withRls(ctx("moderator"), (tx) =>
+      tx.forumPost.update({
+        where: { id: postId },
+        data: { hiddenAt: new Date() },
+      }),
+    );
+    const hidden = await migrator.forumPost.findUnique({ where: { id: postId } });
+    expect(hidden?.hiddenAt).not.toBeNull();
   });
 
   it("the thread author can soft-delete their thread and cannot edit its title", async () => {

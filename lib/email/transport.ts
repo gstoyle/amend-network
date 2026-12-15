@@ -2,7 +2,72 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import nodemailer from "nodemailer";
-import { env } from "@/lib/env";
+import type SMTPTransport from "nodemailer/lib/smtp-transport";
+import { env, type AppEnv } from "@/lib/env";
+
+const LOCAL_FROM = "Amend <noreply@local>";
+
+export class EmailConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "EmailConfigError";
+  }
+}
+
+type SmtpSecurity = NonNullable<AppEnv["SMTP_SECURITY"]>;
+
+function defaultPort(security: SmtpSecurity): number {
+  switch (security) {
+    case "tls":
+      return 465;
+    case "starttls":
+      return 587;
+    case "none":
+      return 1025;
+    default: {
+      const _exhaustive: never = security;
+      return _exhaustive;
+    }
+  }
+}
+
+export function smtpTransportOptions(settings: AppEnv): SMTPTransport.Options {
+  if (!settings.SMTP_HOST) {
+    throw new EmailConfigError("SMTP_HOST is required when EMAIL_TRANSPORT=smtp.");
+  }
+  if (Boolean(settings.SMTP_USER) !== Boolean(settings.SMTP_PASSWORD)) {
+    throw new EmailConfigError("Set both SMTP_USER and SMTP_PASSWORD, or neither.");
+  }
+  const security: SmtpSecurity =
+    settings.SMTP_SECURITY ??
+    (settings.SMTP_PORT === 465 ? "tls" : settings.SMTP_USER ? "starttls" : "none");
+  if (settings.NODE_ENV === "production" && security === "none") {
+    throw new EmailConfigError("SMTP_SECURITY=none is not allowed in production.");
+  }
+  return {
+    host: settings.SMTP_HOST,
+    port: settings.SMTP_PORT ?? defaultPort(security),
+    secure: security === "tls",
+    requireTLS: security === "starttls",
+    auth:
+      settings.SMTP_USER && settings.SMTP_PASSWORD
+        ? { user: settings.SMTP_USER, pass: settings.SMTP_PASSWORD }
+        : undefined,
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 20_000,
+  };
+}
+
+export function fromAddress(settings: AppEnv): string {
+  if (settings.EMAIL_FROM) {
+    return settings.EMAIL_FROM;
+  }
+  if (settings.NODE_ENV === "production" && settings.EMAIL_TRANSPORT === "smtp") {
+    throw new EmailConfigError("EMAIL_FROM is required when sending real email.");
+  }
+  return LOCAL_FROM;
+}
 
 export type ResetEmailInput = {
   to: string;
@@ -141,7 +206,7 @@ function eventCopy(kind: EventEmailKind, vars: Record<string, string>): { subjec
 async function sendMail(payload: { to: string; subject: string; text: string }): Promise<void> {
   const settings = env();
   const message = {
-    from: "Amend <noreply@local>",
+    from: fromAddress(settings),
     to: payload.to,
     subject: payload.subject,
     text: payload.text,
@@ -158,11 +223,7 @@ async function sendMail(payload: { to: string; subject: string; text: string }):
       return;
     }
     case "smtp": {
-      const transporter = nodemailer.createTransport({
-        host: settings.SMTP_HOST,
-        port: settings.SMTP_PORT ?? 1025,
-        secure: false,
-      });
+      const transporter = nodemailer.createTransport(smtpTransportOptions(settings));
       await transporter.sendMail(message);
       return;
     }

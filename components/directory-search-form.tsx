@@ -2,14 +2,21 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import type { DirectoryCohortOption } from "@/lib/directory/list";
 
 export function DirectorySearchForm({
   query,
+  cohort,
+  cohorts,
   error,
 }: {
   query: string;
+  cohort: string;
+  cohorts: readonly DirectoryCohortOption[];
   error?: string;
 }) {
+  const selected = cohorts.some((option) => option.id === cohort) ? cohort : "";
   return (
     <section aria-labelledby="directory-search-heading" className="border-y border-border py-4">
       <h2 className="sr-only" id="directory-search-heading">
@@ -31,10 +38,23 @@ export function DirectorySearchForm({
               id="directory-search"
               maxLength={200}
               name="q"
-              placeholder="Name or network"
+              placeholder="Name, cohort, or network"
               type="search"
             />
           </div>
+        </div>
+        <div className="min-w-0 lg:w-64">
+          <Label className="mb-1.5 block" htmlFor="directory-cohort">
+            Cohort
+          </Label>
+          <Select defaultValue={selected} id="directory-cohort" name="cohort">
+            <option value="">All cohorts</option>
+            {cohorts.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.archived ? `${option.name} (archived)` : option.name}
+              </option>
+            ))}
+          </Select>
         </div>
         <Button className="lg:w-auto" type="submit">
           Search

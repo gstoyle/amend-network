@@ -29,4 +29,10 @@ describe("directory search match (hidden fields excluded, not blanked)", () => {
       memberMatchesQuery({ ...visibleName, docLabel: "Test Agency A" }, "Agency"),
     ).toBe(true);
   });
+
+  it("a cohort name can match", () => {
+    expect(
+      memberMatchesQuery({ ...visibleName, cohortLabels: ["Norway April 27"] }, "April"),
+    ).toBe(true);
+  });
 });

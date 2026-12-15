@@ -125,14 +125,14 @@ description: "Task list for Programme Cohorts"
 
 **Independent Test**: spec.md US3. Quickstart step 5.
 
-- [ ] T036 [P] [US3] Add RLS rows to `tests/rls/forum-policies.test.ts`:
+- [x] T036 [P] [US3] Add RLS rows to `tests/rls/forum-policies.test.ts`:
   - a listed cohort member can insert a thread or post in a cohort room
   - a listed member of another cohort in the same programme can't select or insert
   - an unlisted cohort member can't insert
   - a moderator can moderate
-- [ ] T037 [P] [US3] Unit tests in `tests/unit/forum-validate.test.ts`: `parseForumCategoryVisibility` accepts cohort tokens and still rejects `all_authenticated`
-- [ ] T038 [US3] Widen `parseForumCategoryVisibility` in `lib/forum/validate.ts` to accept cohort tokens, and call `assertCohortTargets` in `lib/forum/categories.ts`
-- [ ] T039 [US3] Render `VisibilityFieldset` (without *Everyone signed in*) in the category form in `app/(admin)/admin/forum/page.tsx`
+- [x] T037 [P] [US3] Unit tests in `tests/unit/forum-validate.test.ts`: `parseForumCategoryVisibility` accepts cohort tokens and still rejects `all_authenticated`
+- [x] T038 [US3] Widen `parseForumCategoryVisibility` in `lib/forum/validate.ts` to accept cohort tokens, and call `assertCohortTargets` in `lib/forum/categories.ts`
+- [x] T039 [US3] Render `VisibilityFieldset` (without *Everyone signed in*) in the category form in `app/(admin)/admin/forum/page.tsx`
 - [ ] T040 [US3] Run the gates and quickstart step 5 in the browser
 
 ---
@@ -144,10 +144,10 @@ description: "Task list for Programme Cohorts"
 **Independent Test**: spec.md US5. Quickstart step 7.
 
 - [x] T041 [P] [US5] Unit tests for `audienceTokensForGroup` (cohort, programme, unknown ? All) in new `tests/unit/cohort-groups.test.ts`
-- [ ] T042 [P] [US5] Add tests for the `{ group, targeted }` option to `tests/integration/resource-edit.test.ts`, `tests/integration/event-edit-cancel.test.ts`, and `tests/integration/announcement-admin.test.ts`. They cover reach mode, targeted mode, no duplicate rows for multi-cohort items, and a moderator on events.
-- [ ] T043 [US5] Accept `{ group?: string; targeted?: boolean }` in `listAdminResources` (`lib/resources/publish.ts`), `listAdminEvents` (`lib/events/publish.ts`), and `listAdminAnnouncements` (`lib/announcements/publish.ts`). Filter with `hasSome` / `has` in the query.
-- [ ] T044 [P] [US5] Create presentational `components/admin-group-filter.tsx`: a GET form with a labelled select (All, programmes, cohorts with archived labelled) and a "Targeted only" checkbox
-- [ ] T045 [US5] Wire `?group=&targeted=` (Zod-parsed) into `app/(admin)/admin/{resources,events,announcements}/page.tsx`, and add a filtered empty state ("Nothing published for this group yet.")
+- [x] T042 [P] [US5] Add tests for the `{ group, targeted }` option to `tests/integration/resource-edit.test.ts`, `tests/integration/event-edit-cancel.test.ts`, and `tests/integration/announcement-admin.test.ts`. They cover reach mode, targeted mode, no duplicate rows for multi-cohort items, and a moderator on events.
+- [x] T043 [US5] Accept `{ group?: string; targeted?: boolean }` in `listAdminResources` (`lib/resources/publish.ts`), `listAdminEvents` (`lib/events/publish.ts`), and `listAdminAnnouncements` (`lib/announcements/publish.ts`). Filter with `hasSome` / `has` in the query.
+- [x] T044 [P] [US5] Create presentational `components/admin-group-filter.tsx`: a GET form with a labelled select (All, programmes, cohorts with archived labelled) and a "Targeted only" checkbox
+- [x] T045 [US5] Wire `?group=&targeted=` (Zod-parsed) into `app/(admin)/admin/{resources,events,announcements}/page.tsx`, and add a filtered empty state ("Nothing published for this group yet.")
 - [ ] T046 [US5] Add a11y coverage for the filter to `tests/a11y/resource-pages.test.ts`, then run the gates and quickstart step 7 in the browser
 
 ---
@@ -158,23 +158,23 @@ description: "Task list for Programme Cohorts"
 
 **Independent Test**: spec.md US4. Quickstart step 6.
 
-- [ ] T047 [P] [US4] RLS rows RLS-COH-DIR-1..4 for `directory_listing_cohorts(uuid[])` in new `tests/rls/directory-cohorts.test.ts`
-- [ ] T048 [P] [US4] Add integration tests for cohort labels, the filter narrowing results, and out-of-programme cohort values being ignored to `tests/integration/directory-search.test.ts`
-- [ ] T049 [US4] Add SECURITY DEFINER `directory_listing_cohorts(uuid[])` in a new migration, `prisma/migrations/20261027130000_directory_cohorts/migration.sql`, and add it to `RETRY_FAILED_MIGRATIONS` in `scripts/render.mjs`
-- [ ] T050 [US4] Attach `cohortLabels` and apply the `cohort` filter in `lib/directory/list.ts`. Search also matches cohort names.
-- [ ] T051 [US4] Add the cohort filter select and the cohort labels on listing cards to the directory page and listing component under `app/(member)/app/directory/` and `components/`. Update `tests/a11y/directory-pages.test.ts`.
+- [x] T047 [P] [US4] RLS rows RLS-COH-DIR-1..4 for `directory_listing_cohorts(uuid[])` in new `tests/rls/directory-cohorts.test.ts`
+- [x] T048 [P] [US4] Add integration tests for cohort labels, the filter narrowing results, and out-of-programme cohort values being ignored to `tests/integration/directory-search.test.ts`
+- [x] T049 [US4] Add SECURITY DEFINER `directory_listing_cohorts(uuid[])` in `prisma/migrations/20261215160000_directory_cohorts/migration.sql` (after the already-applied October migrations, so deploy can apply it), and add it to `RETRY_FAILED_MIGRATIONS` in `scripts/render.mjs`
+- [x] T050 [US4] Attach `cohortLabels` and apply the `cohort` filter in `lib/directory/list.ts`. Search also matches cohort names.
+- [x] T051 [US4] Add the cohort filter select and the cohort labels on listing cards to the directory page and listing component under `app/(member)/app/directory/` and `components/`. Update `tests/a11y/directory-pages.test.ts`.
 - [ ] T052 [US4] Run the gates and quickstart step 6 in the browser
 
 ---
 
 ## Phase 8: Polish & Cross-Cutting
 
-- [ ] T053 [P] Add Guide articles in `lib/guide/articles.ts`:
+- [x] T053 [P] Add Guide articles in `lib/guide/articles.ts`:
   - member: what a cohort is, cohort-only items, cohort rooms, the directory filter
   - staff: managing cohorts and memberships, targeting, and the admin group filter
   - extend `tests/unit/guide.test.ts`
-- [ ] T054 [P] Update the Q3 entry in `docs/decisions/assumptions-log.md`: cohorts are managed, and the cohort-hidden-from-same-trip default awaits Amend confirmation
-- [ ] T055 [P] In `tests/unit/analytics.test.ts`, assert that no cohort name reaches analytics payloads (cohort ids only). In `tests/unit/audit-metadata.test.ts`, assert that the cohort audit metadata stays off the PII denylist.
+- [x] T054 [P] Update the Q3 entry in `docs/decisions/assumptions-log.md`: cohorts are managed, and the cohort-hidden-from-same-trip default awaits Amend confirmation
+- [x] T055 [P] In `tests/unit/analytics.test.ts`, assert that no cohort name reaches analytics payloads (cohort ids only). In `tests/unit/audit-metadata.test.ts`, assert that the cohort audit metadata stays off the PII denylist.
 - [ ] T056 Run the full quickstart (`specs/014-program-cohorts/quickstart.md`) and `pnpm build`
 
 ---

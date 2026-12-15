@@ -67,6 +67,18 @@ describe("forum validate", () => {
     expect(forumCategoryAudience([])).toEqual({ label: "Paused", restricted: true });
   });
 
+  it("accepts a cohort room and still rejects the all-members room", () => {
+    const cohort = "cohort:00000000-0000-4000-8000-000000000001";
+    expect(parseForumCategoryVisibility([cohort])).toEqual([cohort]);
+    expect(parseForumCategoryVisibility(["pathways", cohort])).toEqual(["pathways", cohort]);
+    expect(() => parseForumCategoryVisibility(["all_authenticated", cohort])).toThrowError(
+      /Cross-programme rooms are paused/,
+    );
+    expect(() => parseForumCategoryVisibility(["cohort:not-a-uuid"])).toThrowError(
+      /valid visibility/,
+    );
+  });
+
   it("does not expose database errors in forum form responses", () => {
     const fallback = "Could not start this thread.";
     const internal = new Error(

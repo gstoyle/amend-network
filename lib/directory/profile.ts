@@ -5,6 +5,7 @@ import { requireRole } from "@/lib/auth/requireRole";
 import type { SessionClaims } from "@/lib/auth/types";
 import { withRls } from "@/lib/db/rls";
 import {
+  attachDirectoryCohorts,
   hydrateDirectoryListings,
   toDirectoryMember,
   type DirectoryMember,
@@ -65,6 +66,11 @@ export async function getDirectoryProfile(
       if (!hydrated) {
         return null;
       }
+      const attached = await attachDirectoryCohorts(tx, [hydrated], claims);
+      const row = attached.rows[0];
+      if (!row) {
+        return null;
+      }
       if (claims.userId !== parsed.data) {
         await writeAudit(tx, {
           actorUserId: claims.userId,
@@ -79,7 +85,7 @@ export async function getDirectoryProfile(
           severity: "info",
         });
       }
-      return toDirectoryMember(hydrated);
+      return toDirectoryMember(row);
     },
   );
 
