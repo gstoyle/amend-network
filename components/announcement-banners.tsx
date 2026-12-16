@@ -32,7 +32,7 @@ export function AnnouncementBanners({ banners }: { banners: MemberBanner[] }) {
                 {banner.ctaPrimaryLabel ? (
                   <form action={`/app/announcements/${banner.id}/cta/primary`} method="post">
                     <Button
-                      className="bg-support text-support-foreground hover:bg-support"
+                      className="whitespace-normal bg-support text-support-foreground hover:bg-support"
                       type="submit"
                     >
                       {banner.ctaPrimaryLabel}
@@ -41,7 +41,7 @@ export function AnnouncementBanners({ banners }: { banners: MemberBanner[] }) {
                 ) : null}
                 {banner.ctaSecondaryLabel ? (
                   <form action={`/app/announcements/${banner.id}/cta/secondary`} method="post">
-                    <Button type="submit" variant="outline">
+                    <Button className="whitespace-normal" type="submit" variant="outline">
                       {banner.ctaSecondaryLabel}
                     </Button>
                   </form>

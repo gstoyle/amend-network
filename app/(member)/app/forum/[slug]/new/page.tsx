@@ -49,7 +49,7 @@ export default async function NewForumThreadPage({
     <div className="flex flex-col gap-6 lg:gap-8">
       <p>
         <Link
-          className={cn(buttonVariants({ variant: "ghost" }), "px-0")}
+          className={cn(buttonVariants({ variant: "ghost" }), "whitespace-normal px-0 text-left")}
           href={`/app/forum/${category.slug}`}
         >
           Back to {category.name}
