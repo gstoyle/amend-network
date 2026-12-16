@@ -119,6 +119,7 @@ export function InviteCompleteForm({
       <div className="flex flex-col gap-2">
         <Label htmlFor="password">Password</Label>
         <Input
+          aria-describedby="password-hint"
           autoComplete="new-password"
           id="password"
           minLength={12}
@@ -126,6 +127,9 @@ export function InviteCompleteForm({
           required
           type="password"
         />
+        <p className="text-sm text-muted-foreground" id="password-hint">
+          At least 12 characters.
+        </p>
       </div>
       {state.error ? (
         <p className="text-sm text-destructive" aria-live="polite" role="alert">

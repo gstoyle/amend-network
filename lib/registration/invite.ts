@@ -22,6 +22,11 @@ export const INVITE_SIGNED_IN_COPY = "Sign out and open this invitation again to
 
 const MANAGER_ROLES = ["admin", "super_admin"] as const;
 const VALIDATION_ERROR = "Check the form and try again.";
+export const INVITE_PASSWORD_COPY = "Choose a password with at least 12 characters.";
+export const INVITE_TITLE_COPY = "Enter your title or role (up to 120 characters).";
+export const INVITE_AFFILIATION_COPY = "Select your DOC affiliation from the list.";
+export const INVITE_COMPLETE_FAILED_COPY =
+  "We could not complete your registration. Please try again in a few minutes.";
 const TTL_MS = INVITE_TTL_DAYS * 24 * 60 * 60 * 1000;
 
 const emailSchema = z
@@ -98,8 +103,8 @@ export type InvitationListItem = {
 export type InviteLifecycleResult = { ok: true } | { ok: false; error: string };
 
 class FormValidationError extends Error {
-  constructor() {
-    super(VALIDATION_ERROR);
+  constructor(readonly copy: string = VALIDATION_ERROR) {
+    super(copy);
     this.name = "FormValidationError";
   }
 }
@@ -490,9 +495,9 @@ export async function completeInvite(input: CompleteInviteInput): Promise<Comple
   const parsed = z
     .object({
       token: z.string().min(1),
-      password: z.string().min(12),
-      title: z.string().trim().max(120).optional(),
-      docAffiliationId: z.string().optional(),
+      password: z.string().min(12, INVITE_PASSWORD_COPY),
+      title: z.string().trim().max(120, INVITE_TITLE_COPY).optional(),
+      docAffiliationId: z.string().uuid(INVITE_AFFILIATION_COPY).optional(),
       ip: z.string().min(1),
       userAgent: z.string().min(1),
     })
@@ -503,17 +508,23 @@ export async function completeInvite(input: CompleteInviteInput): Promise<Comple
       userAgent: input.userAgent.slice(0, 512),
     });
   if (!parsed.success) {
-    return { ok: false, error: VALIDATION_ERROR };
-  }
-  if (parsed.data.docAffiliationId && !z.string().uuid().safeParse(parsed.data.docAffiliationId).success) {
-    return { ok: false, error: VALIDATION_ERROR };
+    const issue = parsed.error.issues[0];
+    console.warn("invite_complete_rejected", { reason: issue?.path.join(".") ?? "unknown" });
+    const fieldCopy = [INVITE_PASSWORD_COPY, INVITE_TITLE_COPY, INVITE_AFFILIATION_COPY];
+    return {
+      ok: false,
+      error: issue && fieldCopy.includes(issue.message) ? issue.message : VALIDATION_ERROR,
+    };
   }
 
   let passwordHash: string;
   try {
     passwordHash = await hashPassword(parsed.data.password);
-  } catch {
-    return { ok: false, error: VALIDATION_ERROR };
+  } catch (error) {
+    console.error("invite_complete_hash_failed", {
+      message: error instanceof Error ? error.message : "unknown",
+    });
+    return { ok: false, error: INVITE_COMPLETE_FAILED_COPY };
   }
 
   const tokenHash = hashToken(parsed.data.token);
@@ -536,7 +547,7 @@ export async function completeInvite(input: CompleteInviteInput): Promise<Comple
 
       const title = parsed.data.title ?? (row.titleEncrypted ? decryptPii(row.titleEncrypted) : "");
       if (!titleSchema.safeParse(title).success) {
-        throw new FormValidationError();
+        throw new FormValidationError(INVITE_TITLE_COPY);
       }
 
       let docId = parsed.data.docAffiliationId;
@@ -544,14 +555,14 @@ export async function completeInvite(input: CompleteInviteInput): Promise<Comple
         docId = decryptPii(row.docAffiliationIdEncrypted);
       }
       if (!docId || !z.string().uuid().safeParse(docId).success) {
-        throw new FormValidationError();
+        throw new FormValidationError(INVITE_AFFILIATION_COPY);
       }
       const affiliation = await tx.docAffiliation.findFirst({
         where: { id: docId, active: true },
         select: { id: true },
       });
       if (!affiliation) {
-        throw new FormValidationError();
+        throw new FormValidationError(INVITE_AFFILIATION_COPY);
       }
 
       const programRole = assignedProgramRole(row.network.programRole);
@@ -632,7 +643,8 @@ export async function completeInvite(input: CompleteInviteInput): Promise<Comple
       return { ok: false, error: error.copy };
     }
     if (error instanceof FormValidationError) {
-      return { ok: false, error: VALIDATION_ERROR };
+      console.warn("invite_complete_rejected", { reason: error.copy });
+      return { ok: false, error: error.copy };
     }
     throw error;
   }

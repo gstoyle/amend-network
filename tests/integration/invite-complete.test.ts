@@ -7,7 +7,10 @@ import { loadSession } from "@/lib/auth/session";
 import { hmacEmailLookup } from "@/lib/crypto/pii";
 import { migrator } from "@/lib/db/migrator";
 import {
+  INVITE_AFFILIATION_COPY,
+  INVITE_PASSWORD_COPY,
   INVITE_SIGNED_IN_COPY,
+  INVITE_TITLE_COPY,
   INVITE_UNUSABLE_COPY,
   INVITE_USED_COPY,
   completeInvite,
@@ -197,6 +200,54 @@ describe("invite complete (US4 / FR-008 / FR-009 / FR-023)", () => {
     if (!signedIn.ok) {
       expect(signedIn.error).toBe(INVITE_SIGNED_IN_COPY);
     }
+  });
+
+  it("names the field that needs fixing instead of a generic form error", async () => {
+    const network = await migrator.network.findFirst({ where: { name: "LEAD" } });
+    const affiliation = await migrator.docAffiliation.findFirst({
+      where: { label: "Test Agency A", active: true },
+    });
+    if (!network || !affiliation) {
+      throw new Error("fixtures required");
+    }
+    const sent = await sendManualInvite(adminSession(), {
+      email: `fields-${randomUUID()}@example.com`,
+      firstName: "Field",
+      lastName: "Errors",
+      networkId: network.id,
+      ip: IP,
+      userAgent: USER_AGENT,
+    });
+    expect(sent.ok).toBe(true);
+    if (!sent.ok) {
+      return;
+    }
+    createdInvitationIds.push(sent.invitationId);
+    const base = { token: sent.token, ip: IP, userAgent: USER_AGENT };
+
+    const cases = [
+      {
+        input: { ...base, password: "short", title: "Analyst", docAffiliationId: affiliation.id },
+        copy: INVITE_PASSWORD_COPY,
+      },
+      {
+        input: { ...base, password: PASSWORD, title: "   ", docAffiliationId: affiliation.id },
+        copy: INVITE_TITLE_COPY,
+      },
+      {
+        input: { ...base, password: PASSWORD, title: "Analyst", docAffiliationId: "not-a-uuid" },
+        copy: INVITE_AFFILIATION_COPY,
+      },
+      {
+        input: { ...base, password: PASSWORD, title: "Analyst", docAffiliationId: randomUUID() },
+        copy: INVITE_AFFILIATION_COPY,
+      },
+    ];
+    for (const { input, copy } of cases) {
+      const result = await completeInvite(input);
+      expect(result).toEqual({ ok: false, error: copy });
+    }
+    expect((await lookupInvite(sent.token)).state).toBe("pending");
   });
 
   it("Independent Test: manual + mixed CSV; valid complete → active; second click used; Moderator denied", async () => {
