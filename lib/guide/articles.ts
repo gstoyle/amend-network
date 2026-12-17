@@ -292,7 +292,7 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
     blocks: [
       {
         type: "p",
-        text: `The directory is opt-in. You do not appear until you choose to. Name and network are visible on a listing; title, DOC affiliation, and email stay hidden unless you turn each one on. Joining the directory is also how members get access to the forum. Staff-only Amend accounts (no ${GLOBAL_LEARNING} or LEAD programme) cannot appear — the directory is for members, not an org chart.`,
+        text: `The directory is opt-in. You do not appear until you choose to. Name and network are visible on a listing; title, DOC affiliation, and email stay hidden unless you turn each one on. Joining the directory is also how members get access to the forum. Staff-only Amend accounts (no ${GLOBAL_LEARNING} or LEAD programme) can appear as Amend. Members of every programme can see that listing. It has no DOC affiliation and no cohort.`,
       },
       { type: "h2", id: "search", text: "Search" },
       {
@@ -454,7 +454,7 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
           "Moderators reach Admin home and Forum moderation. They do not get analytics, audit log, resource publishing, announcements, or user invite/approval.",
           "Admins and Super Admins reach the content and user tools listed in the admin nav.",
           "Event publishing follows event staff roles, which may include moderators when that route allows it.",
-          "Staff-only accounts are not listed in the member directory. You can still moderate and post; comments show your first name and last initial, the same as members.",
+          "Staff-only accounts can appear in the directory as Amend, with no DOC affiliation and no cohort. Listing is optional. You can still moderate and post without it; comments show your first name and last initial, the same as members.",
         ],
       },
       {
@@ -612,6 +612,7 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
         items: [
           "Pending users — approve or deny. Denied accounts cannot use the member app.",
           "Invite — send a link for a known person. Still do not put secrets in the invite body beyond what the product generates.",
+          "Staff accounts — Super Admin only. Creates an account with no programme and no DOC affiliation. If they appear in the directory, the organization is Amend.",
           `Assign ${GLOBAL_LEARNING} and/or LEAD, plus administrative roles, on the server tools provided. Do not ask a user to “set themselves as admin”. A person can belong to both programmes.`,
         ],
       },
@@ -620,6 +621,7 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
         items: [
           { href: "/admin/users/pending", label: "Pending users" },
           { href: "/admin/users/invite", label: "Invite" },
+          { href: "/admin/users/staff", label: "Staff accounts" },
         ],
       },
     ],

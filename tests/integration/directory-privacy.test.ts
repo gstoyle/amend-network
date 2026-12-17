@@ -67,7 +67,7 @@ async function insertMember(input: {
 async function listingsAs(
   viewer: SessionClaims,
   subjectId: string,
-): Promise<{ userId: string; networkId: string; firstName: string; lastName: string }[]> {
+): Promise<{ userId: string; networkId: string | null; firstName: string; lastName: string }[]> {
   const rows = await withRls(
     {
       userId: viewer.userId,
@@ -280,7 +280,7 @@ describe("directory privacy save (US1)", () => {
     expect(audits.at(-1)?.metadata).toMatchObject({ listing: false });
   });
 
-  it("staff-only accounts cannot insert a listing row", async () => {
+  it("staff-only accounts list as Amend with no DOC affiliation", async () => {
     const userId = await insertMember({
       email: `${MARKER}-staff@example.com`,
       programRole: "none",
@@ -293,13 +293,18 @@ describe("directory privacy save (US1)", () => {
       {
         listing: true,
         showTitle: true,
-        showDocAffiliation: false,
+        showDocAffiliation: true,
         showEmail: false,
       },
       auditCtx(),
     );
-    expect(result).toEqual({ ok: true, listed: false });
-    expect(await migrator.directoryListing.findMany({ where: { userId } })).toEqual([]);
+    expect(result).toEqual({ ok: true, listed: true });
+    const listing = await migrator.directoryListing.findUnique({ where: { userId } });
+    expect(listing?.programRole).toBe("none");
+    expect(listing?.networkId).toBeNull();
+    expect(await migrator.directoryShownDoc.findMany({ where: { userId } })).toEqual([]);
+    const user = await migrator.user.findUnique({ where: { id: userId } });
+    expect(user?.directoryShowDocAffiliation).toBe(false);
   });
 
   it("validation failure does not write directory_privacy_changed", async () => {

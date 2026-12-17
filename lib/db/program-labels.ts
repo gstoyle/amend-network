@@ -13,6 +13,9 @@ export const PROGRAM_LABELS: Record<"pathways" | "lead", string> = {
   lead: "LEAD",
 };
 
+/** Directory organization for an account with no programme. Not a network row. */
+export const STAFF_ORGANIZATION = "Amend";
+
 /** First Global Learning Experiences trip group. Further trips are additional `networks` rows with program_role = pathways. */
 export const IMMERSION_NETWORK_NAME = "Norway & Northern Ireland | Fall 2026";
 export const LEAD_NETWORK_NAME = "LEAD";

@@ -55,7 +55,7 @@ export default async function DirectoryProfilePage({
     member.cohortLabels.length > 0 ? member.cohortLabels.join(", ") : member.networkLabel;
 
   const details = [
-    { label: "Network", value: member.networkLabel },
+    { label: member.staff ? "Organization" : "Network", value: member.networkLabel },
     { label: "Title", value: member.title },
     { label: "DOC affiliation", value: member.docLabel },
     { label: "Email", value: member.email },

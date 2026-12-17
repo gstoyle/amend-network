@@ -33,10 +33,21 @@ export type DirectoryPrivacyView = PrivacyFlags & {
   email: string;
   privacySetAt: Date | null;
   canAppear: boolean;
+  /** No programme. Directory organization is Amend, with no DOC affiliation. */
+  staff: boolean;
 };
 
-function canAppear(programRole: string, status: string): boolean {
-  return status === "active" && (programRole === "pathways" || programRole === "lead");
+const STAFF_ADMIN = ["admin", "super_admin", "moderator"] as const;
+
+function isStaffAccount(user: { programRole: string; adminRole: string }): boolean {
+  return (
+    user.programRole === "none" &&
+    (STAFF_ADMIN as readonly string[]).includes(user.adminRole)
+  );
+}
+
+function canAppear(user: { programRole: string; adminRole: string; status: string }): boolean {
+  return user.status === "active" && (isStaffAccount(user) || user.programRole === "pathways" || user.programRole === "lead");
 }
 
 function actorRole(session: SessionClaims): string {
@@ -47,17 +58,50 @@ async function upsertListing(
   tx: Prisma.TransactionClient,
   input: {
     userId: string;
-    programRole: "pathways" | "lead";
-    networkId: string;
+    programRole: "pathways" | "lead" | "none";
+    networkId: string | null;
     firstNameEncrypted: Uint8Array;
     lastNameEncrypted: Uint8Array;
   },
 ): Promise<void> {
   const firstName = Buffer.from(input.firstNameEncrypted);
   const lastName = Buffer.from(input.lastNameEncrypted);
+  if (input.programRole === "none") {
+    const updated = await tx.$executeRaw`
+      UPDATE directory_listings SET
+        program_role = 'none'::"ProgramRole",
+        network_id = NULL,
+        first_name_encrypted = ${firstName},
+        last_name_encrypted = ${lastName},
+        updated_at = CURRENT_TIMESTAMP
+      WHERE user_id = ${input.userId}::uuid
+    `;
+    if (Number(updated) > 0) {
+      return;
+    }
+    await tx.$executeRaw`
+      INSERT INTO directory_listings (
+        user_id, program_role, network_id,
+        first_name_encrypted, last_name_encrypted, created_at, updated_at
+      ) VALUES (
+        ${input.userId}::uuid,
+        'none'::"ProgramRole",
+        NULL,
+        ${firstName},
+        ${lastName},
+        CURRENT_TIMESTAMP,
+        CURRENT_TIMESTAMP
+      )
+    `;
+    return;
+  }
+  const networkId = input.networkId;
+  if (!networkId) {
+    return;
+  }
   const updated = await tx.$executeRaw`
     UPDATE directory_listings SET
-      network_id = ${input.networkId}::uuid,
+      network_id = ${networkId}::uuid,
       first_name_encrypted = ${firstName},
       last_name_encrypted = ${lastName},
       updated_at = CURRENT_TIMESTAMP
@@ -75,7 +119,7 @@ async function upsertListing(
         ) VALUES (
           ${input.userId}::uuid,
           'pathways'::"ProgramRole",
-          ${input.networkId}::uuid,
+          ${networkId}::uuid,
           ${firstName},
           ${lastName},
           CURRENT_TIMESTAMP,
@@ -91,7 +135,7 @@ async function upsertListing(
         ) VALUES (
           ${input.userId}::uuid,
           'lead'::"ProgramRole",
-          ${input.networkId}::uuid,
+          ${networkId}::uuid,
           ${firstName},
           ${lastName},
           CURRENT_TIMESTAMP,
@@ -191,6 +235,7 @@ export async function saveDirectoryPrivacy(
         select: {
           id: true,
           programRole: true,
+          adminRole: true,
           status: true,
           networkId: true,
           firstNameEncrypted: true,
@@ -208,15 +253,18 @@ export async function saveDirectoryPrivacy(
         throw new AuthDeniedError();
       }
 
-      const listed =
-        canAppear(user.programRole, user.status) && parsed.data.listing;
+      const staff = isStaffAccount(user);
+      const listed = canAppear(user) && parsed.data.listing;
+      const showDocAffiliation = staff ? false : parsed.data.showDocAffiliation;
       const firstName = user.firstNameEncrypted;
       const lastName = user.lastNameEncrypted;
       const networkId = user.networkId;
-      if (listed && (!networkId || !firstName || !lastName)) {
+      if (listed && (!firstName || !lastName || (!staff && !networkId))) {
         return {
           ok: false,
-          error: "Your profile needs a name and network before you can appear in the directory.",
+          error: staff
+            ? "Your profile needs a first and last name before you can appear in the directory."
+            : "Your profile needs a name and network before you can appear in the directory.",
         };
       }
 
@@ -225,23 +273,19 @@ export async function saveDirectoryPrivacy(
         data: {
           directoryVisible: listed,
           directoryShowTitle: parsed.data.showTitle,
-          directoryShowDocAffiliation: parsed.data.showDocAffiliation,
+          directoryShowDocAffiliation: showDocAffiliation,
           directoryShowEmail: parsed.data.showEmail,
           directoryPrivacySetAt: new Date(),
         },
       });
 
-      if (
-        listed &&
-        networkId &&
-        firstName &&
-        lastName &&
-        (user.programRole === "pathways" || user.programRole === "lead")
-      ) {
+      const programmeMember =
+        user.programRole === "pathways" || user.programRole === "lead";
+      if (listed && firstName && lastName && (staff || (programmeMember && networkId))) {
         await upsertListing(tx, {
           userId: user.id,
-          programRole: user.programRole,
-          networkId,
+          programRole: staff ? "none" : user.programRole === "lead" ? "lead" : "pathways",
+          networkId: staff ? null : networkId,
           firstNameEncrypted: firstName,
           lastNameEncrypted: lastName,
         });
@@ -256,7 +300,7 @@ export async function saveDirectoryPrivacy(
           tx,
           user.id,
           "directoryShownDoc",
-          parsed.data.showDocAffiliation,
+          showDocAffiliation,
           user.docAffiliationIdEncrypted,
         );
         await syncShownField(
@@ -277,8 +321,8 @@ export async function saveDirectoryPrivacy(
       if (user.directoryShowTitle !== parsed.data.showTitle) {
         metadata.showTitle = parsed.data.showTitle;
       }
-      if (user.directoryShowDocAffiliation !== parsed.data.showDocAffiliation) {
-        metadata.showDocAffiliation = parsed.data.showDocAffiliation;
+      if (user.directoryShowDocAffiliation !== showDocAffiliation) {
+        metadata.showDocAffiliation = showDocAffiliation;
       }
       if (user.directoryShowEmail !== parsed.data.showEmail) {
         metadata.showEmail = parsed.data.showEmail;
@@ -317,6 +361,7 @@ export async function loadDirectoryPrivacy(
         where: { id: claims.userId },
         select: {
           programRole: true,
+          adminRole: true,
           status: true,
           titleEncrypted: true,
           docAffiliationIdEncrypted: true,
@@ -351,7 +396,8 @@ export async function loadDirectoryPrivacy(
         docLabel,
         email: decryptPii(user.emailEncrypted),
         privacySetAt: user.directoryPrivacySetAt,
-        canAppear: canAppear(user.programRole, user.status),
+        canAppear: canAppear(user),
+        staff: isStaffAccount(user),
       };
     },
   );

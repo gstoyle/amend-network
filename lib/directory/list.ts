@@ -4,6 +4,7 @@ import { track } from "@/lib/analytics/track";
 import { requireRole } from "@/lib/auth/requireRole";
 import type { AdminRole, SessionClaims } from "@/lib/auth/types";
 import { decryptPii } from "@/lib/crypto/pii";
+import { STAFF_ORGANIZATION } from "@/lib/db/program-labels";
 import { withRls } from "@/lib/db/rls";
 import { consumeDirectorySearch, DIRECTORY_SEARCH_TRY_LATER } from "@/lib/directory/throttle";
 
@@ -20,6 +21,8 @@ export type DirectoryMember = {
   id: string;
   displayName: string;
   networkLabel: string;
+  /** Account with no programme. Organization is Amend and there is no DOC line. */
+  staff: boolean;
   /** Cohort names the viewer is allowed to see, in name order. */
   cohortLabels: string[];
   initials: string;
@@ -51,6 +54,7 @@ export type SearchableMember = {
 
 type DecryptedListing = SearchableMember & {
   id: string;
+  staff: boolean;
   email?: string;
   cohortIds: string[];
   cohortLabels: string[];
@@ -58,7 +62,8 @@ type DecryptedListing = SearchableMember & {
 
 type ListingRow = {
   userId: string;
-  networkId: string;
+  programRole: "pathways" | "lead" | "none";
+  networkId: string | null;
   firstNameEncrypted: Uint8Array;
   lastNameEncrypted: Uint8Array;
 };
@@ -95,6 +100,7 @@ function toMember(row: DecryptedListing): DirectoryMember {
     id: row.id,
     displayName: `${row.firstName} ${row.lastName}`.trim(),
     networkLabel: row.networkLabel,
+    staff: row.staff,
     cohortLabels: row.cohortLabels,
     initials: initials(row.firstName, row.lastName),
   };
@@ -120,7 +126,11 @@ export async function hydrateDirectoryListings(
     return [];
   }
   const ids = listings.map((row) => row.userId);
-  const networkIds = [...new Set(listings.map((row) => row.networkId))];
+  const networkIds = [
+    ...new Set(
+      listings.flatMap((row) => (row.networkId === null ? [] : [row.networkId])),
+    ),
+  ];
   const [titles, docs, emails, networks] = await Promise.all([
     tx.directoryShownTitle.findMany({
       where: { userId: { in: ids } },
@@ -162,13 +172,19 @@ export async function hydrateDirectoryListings(
   return listings.map((row) => {
     const title = titleByUser.get(row.userId);
     const email = emailByUser.get(row.userId);
-    const affiliationId = docIdByUser.get(row.userId);
+    const staff = row.programRole === "none";
+    const affiliationId = staff ? undefined : docIdByUser.get(row.userId);
     const docLabel = affiliationId ? labelByAffiliation.get(affiliationId) : undefined;
     const listing: DecryptedListing = {
       id: row.userId,
       firstName: decryptPii(row.firstNameEncrypted),
       lastName: decryptPii(row.lastNameEncrypted),
-      networkLabel: networkById.get(row.networkId) ?? "",
+      networkLabel: staff
+        ? STAFF_ORGANIZATION
+        : row.networkId
+          ? (networkById.get(row.networkId) ?? "")
+          : "",
+      staff,
       cohortIds: [],
       cohortLabels: [],
     };
@@ -290,6 +306,7 @@ export async function listDirectory(
       const listings = await tx.directoryListing.findMany({
         select: {
           userId: true,
+          programRole: true,
           networkId: true,
           firstNameEncrypted: true,
           lastNameEncrypted: true,

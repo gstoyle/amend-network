@@ -70,6 +70,7 @@ export default async function DirectoryPrivacyPage() {
       <DirectoryPrivacyForm
         action={savePrivacyAction}
         canAppear={privacy.canAppear}
+        staff={privacy.staff}
         docLabel={privacy.docLabel}
         email={privacy.email}
         listing={privacy.listing}

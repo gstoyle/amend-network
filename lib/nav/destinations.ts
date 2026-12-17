@@ -105,6 +105,15 @@ const ADMIN_ENTRIES: { destination: Destination; allowed: AdminRole[] }[] = [
   },
   {
     destination: {
+      href: "/admin/users/staff",
+      label: "Staff accounts",
+      iconKey: "account",
+      match: "prefix",
+    },
+    allowed: ["super_admin"],
+  },
+  {
+    destination: {
       href: "/admin/users/affiliations",
       label: "DOC affiliations",
       iconKey: "account",

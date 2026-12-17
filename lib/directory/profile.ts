@@ -54,6 +54,7 @@ export async function getDirectoryProfile(
         where: { userId: parsed.data },
         select: {
           userId: true,
+          programRole: true,
           networkId: true,
           firstNameEncrypted: true,
           lastNameEncrypted: true,

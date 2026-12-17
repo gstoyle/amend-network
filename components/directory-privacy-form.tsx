@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { formSurfaceClassName } from "@/components/ui/card";
 import { checkboxClassName } from "@/components/ui/input";
-import { PROGRAM_LABELS } from "@/lib/db/program-labels";
+import { PROGRAM_LABELS, STAFF_ORGANIZATION } from "@/lib/db/program-labels";
 import { cn } from "@/lib/utils";
 
 export type DirectoryPrivacyFormState = {
@@ -50,6 +50,7 @@ export function DirectoryPrivacyForm({
   docLabel,
   email,
   canAppear,
+  staff,
   action,
 }: {
   listing: boolean;
@@ -60,6 +61,7 @@ export function DirectoryPrivacyForm({
   docLabel: string;
   email: string;
   canAppear: boolean;
+  staff: boolean;
   action: (
     prev: DirectoryPrivacyFormState,
     formData: FormData,
@@ -73,18 +75,13 @@ export function DirectoryPrivacyForm({
       className={cn(formSurfaceClassName, "flex max-w-4xl flex-col gap-6")}
     >
       <p className="text-sm text-muted-foreground">
-        If you appear in the directory, members in your same program can see you.
-        Super Admin, Admin, and Moderator can see listed members of both programs.
-        Your name and network are always shown while you are listed. DOC affiliation,
-        title, and email stay hidden unless you turn each one on. Hiding a field
-        hides it from every directory viewer, including staff — not only peers.
-        Listing is also required to use the forum; posts show your first name and
-        last initial, never an anonymous label.
+        {staff
+          ? `If you appear, members of every programme can see you. Your name and ${STAFF_ORGANIZATION} are always shown. A staff listing has no DOC affiliation and no cohort. Title and email stay hidden unless you turn each one on. Listing is optional; you can still moderate without appearing.`
+          : `If you appear in the directory, members in your same program can see you. Super Admin, Admin, and Moderator can see listed members of both programs. Your name and network are always shown while you are listed. DOC affiliation, title, and email stay hidden unless you turn each one on. Hiding a field hides it from every directory viewer, including staff — not only peers. Listing is also required to use the forum; posts show your first name and last initial, never an anonymous label.`}
       </p>
       {canAppear ? null : (
         <p className="text-sm text-muted-foreground">
-          Only {PROGRAM_LABELS.pathways} and {PROGRAM_LABELS.lead} members can appear in the directory.
-          Staff-only accounts are not listed.
+          Only active {PROGRAM_LABELS.pathways} and {PROGRAM_LABELS.lead} members, and Amend staff accounts, can appear in the directory.
         </p>
       )}
       <div className="flex flex-col gap-3">
@@ -104,12 +101,14 @@ export function DirectoryPrivacyForm({
             label="Show title"
             name="showTitle"
           />
-          <ToggleRow
-            defaultChecked={showDocAffiliation}
-            hint={docLabel || undefined}
-            label="Show DOC affiliation"
-            name="showDocAffiliation"
-          />
+          {staff ? null : (
+            <ToggleRow
+              defaultChecked={showDocAffiliation}
+              hint={docLabel || undefined}
+              label="Show DOC affiliation"
+              name="showDocAffiliation"
+            />
+          )}
           <ToggleRow
             defaultChecked={showEmail}
             hint={email || undefined}

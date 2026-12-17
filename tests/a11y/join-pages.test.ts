@@ -1,5 +1,8 @@
 import axe from "axe-core";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
+import { StaffAccountForm } from "@/components/staff-account-form";
 
 async function expectNoViolations(title: string, body: string): Promise<void> {
   document.documentElement.lang = "en";
@@ -125,6 +128,22 @@ describe("axe-core on join pages (T045)", () => {
           <button type="submit">Send CSV invitations</button>
         </form>
       </main>`,
+    );
+  });
+
+  it("/admin/users/staff labels the fields and has no programme or DOC control", async () => {
+    const body = renderToStaticMarkup(
+      createElement(StaffAccountForm, {
+        action: async () => ({}),
+      }),
+    );
+    expect(body).toContain("Administrative role");
+    expect(body).toContain("a DOC affiliation");
+    expect(body).not.toContain('name="docAffiliation"');
+    expect(body).not.toContain('name="networkId"');
+    await expectNoViolations(
+      "Staff accounts",
+      `<main><h1>Staff accounts</h1>${body}</main>`,
     );
   });
 

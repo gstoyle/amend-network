@@ -118,7 +118,7 @@ model UserNetwork {
 model DirectoryListing {
   userId               String      @id @map("user_id") @db.Uuid
   programRole          ProgramRole @map("program_role")
-  networkId            String      @map("network_id") @db.Uuid
+  networkId            String?     @map("network_id") @db.Uuid
   firstNameEncrypted   Bytes       @map("first_name_encrypted")
   lastNameEncrypted    Bytes       @map("last_name_encrypted")
   createdAt            DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)

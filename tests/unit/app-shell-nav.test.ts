@@ -79,6 +79,9 @@ describe("administrative destinations never leak (T003 / FR-007, SC-004)", () =>
   it("mirrors each route's own narrowing and never widens it for a moderator", () => {
     const moderator = hrefs(adminDestinations(claimsFor("moderator")));
     expect(moderator).not.toContain("/admin/users/invite");
+    expect(moderator).not.toContain("/admin/users/staff");
+    expect(hrefs(adminDestinations(claimsFor("admin")))).not.toContain("/admin/users/staff");
+    expect(hrefs(adminDestinations(claimsFor("super_admin")))).toContain("/admin/users/staff");
     expect(moderator).not.toContain("/admin/analytics");
     expect(moderator).toContain("/admin/forum");
   });

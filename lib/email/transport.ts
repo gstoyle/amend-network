@@ -80,6 +80,7 @@ export type LifecycleEmailKind =
   | "admin_pending_alert"
   | "welcome"
   | "set_password"
+  | "staff_setup"
   | "registration_denied"
   | "invite_expiring_soon"
   | "invite_expired";
@@ -132,6 +133,24 @@ function lifecycleCopy(kind: LifecycleEmailKind, vars: Record<string, string>): 
       return {
         subject: "Set your password",
         text: `Use this link to set your password. It expires in 60 minutes.\n${vars.link ?? ""}`,
+      };
+    case "staff_setup":
+      return {
+        subject: "Set up your Amend staff account",
+        text: [
+          vars.firstName ? `Hello ${vars.firstName},` : "Hello,",
+          "",
+          "A Super Admin created an Amend staff account for you.",
+          "It is not tied to one programme, so you can work across every programme and cohort.",
+          "There is no DOC affiliation on this account. If you choose to appear in the directory, your organization is shown as Amend.",
+          "",
+          "Set your password with this link. It expires in 7 days:",
+          vars.link ?? "",
+          "",
+          "Then sign in. If you were not expecting this, you can ignore this email.",
+          "",
+          "The Amend team",
+        ].join("\n"),
       };
     case "registration_denied":
       return {
