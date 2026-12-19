@@ -95,6 +95,7 @@ async function plantSessionAndReset(userId: string): Promise<void> {
       tokenHash: randomBytes(32),
       userAgent: MARKER,
       ip: "127.0.0.1",
+      createdAt: utcYearsPlusDaysBefore(NOW, 3, 1),
       lastSeenAt: NOW,
       expiresAt: new Date(NOW.getTime() + 86_400_000),
     },

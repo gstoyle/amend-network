@@ -612,13 +612,15 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
         items: [
           "Pending users — approve or deny. Denied accounts cannot use the member app.",
           "Invite — send a link for a known person. Still do not put secrets in the invite body beyond what the product generates.",
-          "Staff accounts — Super Admin only. Creates an account with no programme and no DOC affiliation. If they appear in the directory, the organization is Amend.",
+          "Members — everyone in a programme with their status. Revoke or restore membership, resend or revoke an invitation, and add access to another cohort, such as a trip in the other programme. Revoking keeps the account's history.",
+          "Staff accounts — Super Admin only. Creates an account with no programme and no DOC affiliation, lists everyone with a staff role, and changes their access level. If they appear in the directory, the organization is Amend.",
           `Assign ${GLOBAL_LEARNING} and/or LEAD, plus administrative roles, on the server tools provided. Do not ask a user to “set themselves as admin”. A person can belong to both programmes.`,
         ],
       },
       {
         type: "links",
         items: [
+          { href: "/admin/users/members", label: "Members" },
           { href: "/admin/users/pending", label: "Pending users" },
           { href: "/admin/users/invite", label: "Invite" },
           { href: "/admin/users/staff", label: "Staff accounts" },

@@ -327,13 +327,33 @@ export async function addCohortMember(
     throw new Error(COHORT_NO_ELIGIBLE_MEMBER);
   }
   const lookup = hmacEmailLookup(normalizeEmail(parsedEmail.data));
+  await insertMembership(authorized, cohortId, { emailLookup: lookup }, input);
+}
+
+/** Same rules as addCohortMember, for screens that already hold the member's id. */
+export async function addCohortMemberById(
+  session: SessionClaims | null,
+  input: CohortWriteOptions & { cohortId: string; userId: string },
+): Promise<void> {
+  const authorized = authorizeManager(session, input);
+  const cohortId = idSchema.parse(input.cohortId);
+  const userId = idSchema.parse(input.userId);
+  await insertMembership(authorized, cohortId, { id: userId }, input);
+}
+
+async function insertMembership(
+  authorized: SessionClaims,
+  cohortId: string,
+  where: Prisma.UserWhereUniqueInput,
+  input: CohortWriteOptions,
+): Promise<void> {
   await withRls(rlsSession(authorized), async (tx) => {
     const cohort = await requireCohort(tx, cohortId);
     if (cohort.archived) {
       throw new Error(COHORT_ARCHIVED);
     }
     const user = await tx.user.findUnique({
-      where: { emailLookup: lookup },
+      where,
       select: { id: true, programRole: true, networkMemberships: { where: { networkId: cohortId } } },
     });
     if (!user || user.programRole === "none" || user.networkMemberships.length > 0) {

@@ -2,6 +2,7 @@ import axe from "axe-core";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
+import { MemberRoster, StaffRoster } from "@/components/roster";
 import { StaffAccountForm } from "@/components/staff-account-form";
 
 async function expectNoViolations(title: string, body: string): Promise<void> {
@@ -145,6 +146,55 @@ describe("axe-core on join pages (T045)", () => {
       "Staff accounts",
       `<main><h1>Staff accounts</h1>${body}</main>`,
     );
+  });
+
+  it("/admin/users/members labels every control and names each row's buttons", async () => {
+    const action = async () => ({});
+    const cohort = { id: "c1", name: "Fall 2026", programRole: "pathways" as const };
+    const body = renderToStaticMarkup(
+      createElement(MemberRoster, {
+        actions: {
+          setAccess: action,
+          resendInvite: action,
+          revokeInvite: action,
+          addCohort: action,
+          removeCohort: action,
+        },
+        canManageStaff: false,
+        cohorts: [cohort, { id: "c2", name: "LEAD", programRole: "lead" }],
+        members: [
+          { kind: "account", id: "u1", name: "Ada Member", email: "ada@example.com", status: "current", adminRole: "none", cohorts: [{ ...cohort, primary: true }], self: false },
+          { kind: "account", id: "u2", name: "Bea Member", email: "bea@example.com", status: "revoked", adminRole: "none", cohorts: [], self: false },
+          { kind: "account", id: "u3", name: "Cy Pending", email: "cy@example.com", status: "pending", adminRole: "none", cohorts: [], self: false },
+          { kind: "invitation", id: "i1", name: "Di Invited", email: "di@example.com", status: "invited", adminRole: "none", cohorts: [{ ...cohort, primary: true }], self: false },
+          { kind: "account", id: "u4", name: "Ed Moderator", email: "ed@example.com", status: "current", adminRole: "moderator", cohorts: [], self: false },
+        ],
+      }),
+    );
+    expect(body).toContain("Revoke membership");
+    expect(body).toContain("Restore membership");
+    expect(body).toContain("Resend invite");
+    expect(body).toContain("Add access to another cohort");
+    expect(body).toContain("A Super Admin manages their access");
+    await expectNoViolations("Members", `<main><h1>Members</h1>${body}</main>`);
+  });
+
+  it("/admin/users/staff roster labels the access level control", async () => {
+    const action = async () => ({});
+    const body = renderToStaticMarkup(
+      createElement(StaffRoster, {
+        actions: { setAccess: action, resendSetup: action, changeRole: action },
+        staff: [
+          { id: "s1", name: "Kim Staff", email: "kim@example.com", status: "invited", adminRole: "admin", programmeMember: false, self: false },
+          { id: "s2", name: "Lee Staff", email: "lee@example.com", status: "current", adminRole: "moderator", programmeMember: true, self: false },
+          { id: "s3", name: "Me Staff", email: "me@example.com", status: "current", adminRole: "super_admin", programmeMember: false, self: true },
+        ],
+      }),
+    );
+    expect(body).toContain("Access level");
+    expect(body).toContain("Resend setup email");
+    expect(body).toContain("This is your account.");
+    await expectNoViolations("Staff accounts", `<main><h1>Staff accounts</h1>${body}</main>`);
   });
 
   it("/admin/users/affiliations", async () => {

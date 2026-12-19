@@ -6,7 +6,7 @@ import { sanitizeIp } from "@/lib/auth/credentials";
 import { hashPassword } from "@/lib/auth/password";
 import { requireRole } from "@/lib/auth/requireRole";
 import type { SessionClaims } from "@/lib/auth/types";
-import { encryptPii, hmacEmailLookup, normalizeEmail } from "@/lib/crypto/pii";
+import { decryptPii, encryptPii, hmacEmailLookup, normalizeEmail } from "@/lib/crypto/pii";
 import { hashToken, randomToken } from "@/lib/crypto/token";
 import { withRls } from "@/lib/db/rls";
 import { sendLifecycleEmail } from "@/lib/email/transport";
@@ -17,6 +17,7 @@ const VALIDATION_ERROR = "Check the form and try again.";
 export const STAFF_EMAIL_TAKEN = "An account with that email already exists.";
 export const STAFF_EMAIL_FAILED =
   "The account was created, but the setup email could not be sent. Ask them to use Forgot password on the sign-in page.";
+export const STAFF_SETUP_DONE = "This account has already been set up or is no longer active.";
 
 const staffSchema = z.object({
   email: z
@@ -112,17 +113,7 @@ export async function createStaffAccount(
             status: "active",
           },
         });
-        // Raw insert: Prisma's RETURNING also has to pass the SELECT policy,
-        // which only lets the token's own user read it.
-        await tx.$executeRaw`
-          INSERT INTO password_reset_tokens (id, user_id, token_hash, expires_at)
-          VALUES (
-            ${randomUUID()}::uuid,
-            ${userId}::uuid,
-            ${Buffer.from(hashToken(token))},
-            ${new Date(Date.now() + SETUP_TTL_MS)}
-          )
-        `;
+        await insertSetupToken(tx, userId, token);
         await writeAudit(tx, {
           actorUserId: claims.userId,
           actorRole: claims.adminRole,
@@ -144,21 +135,95 @@ export async function createStaffAccount(
     throw error;
   }
 
+  return { ok: true, emailed: await sendSetupEmail(email, parsed.data.firstName, token) };
+}
+
+/** Super Admin sends a fresh setup link to a staff account that has never signed in. */
+export async function resendStaffSetup(
+  session: SessionClaims | null,
+  input: { userId: string; ip: string; userAgent: string },
+): Promise<CreateStaffResult> {
+  const claims = requireRole(session, { admin: "super_admin", mfa: true });
+  const userId = z.string().uuid().parse(input.userId);
+  const token = randomToken();
+  const ip = sanitizeIp(input.ip);
+  const userAgent = input.userAgent.slice(0, 512);
+  const recipient = await withRls(
+    {
+      userId: claims.userId,
+      programRole: claims.programRole,
+      adminRole: claims.adminRole,
+      status: claims.status,
+    },
+    async (tx) => {
+      const user = await tx.user.findUnique({
+        where: { id: userId },
+        select: {
+          adminRole: true,
+          status: true,
+          lastLoginAt: true,
+          emailEncrypted: true,
+          firstNameEncrypted: true,
+        },
+      });
+      if (!user || user.adminRole === "none" || user.status !== "active" || user.lastLoginAt) {
+        return null;
+      }
+      await insertSetupToken(tx, userId, token);
+      await writeAudit(tx, {
+        actorUserId: claims.userId,
+        actorRole: claims.adminRole,
+        action: "password_reset_requested",
+        entityType: "user",
+        entityId: userId,
+        targetUserId: userId,
+        ip,
+        userAgent,
+        metadata: { staff_setup: true },
+        severity: "info",
+      });
+      return {
+        email: decryptPii(user.emailEncrypted),
+        firstName: user.firstNameEncrypted ? decryptPii(user.firstNameEncrypted) : "",
+      };
+    },
+  );
+  if (!recipient) {
+    return { ok: false, error: STAFF_SETUP_DONE };
+  }
+  return { ok: true, emailed: await sendSetupEmail(recipient.email, recipient.firstName, token) };
+}
+
+async function insertSetupToken(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  token: string,
+): Promise<void> {
+  // Raw insert: Prisma's RETURNING also has to pass the SELECT policy,
+  // which only lets the token's own user read it.
+  await tx.$executeRaw`
+    INSERT INTO password_reset_tokens (id, user_id, token_hash, expires_at)
+    VALUES (
+      ${randomUUID()}::uuid,
+      ${userId}::uuid,
+      ${Buffer.from(hashToken(token))},
+      ${new Date(Date.now() + SETUP_TTL_MS)}
+    )
+  `;
+}
+
+async function sendSetupEmail(email: string, firstName: string, token: string): Promise<boolean> {
   try {
     await sendLifecycleEmail({
       kind: "staff_setup",
       to: email,
-      vars: {
-        firstName: parsed.data.firstName,
-        link: `${publicSiteUrl()}/reset-password?token=${token}`,
-      },
+      vars: { firstName, link: `${publicSiteUrl()}/reset-password?token=${token}` },
     });
+    return true;
   } catch (error) {
     console.error("staff_account_email_failed", {
       message: error instanceof Error ? error.message : "unknown",
     });
-    return { ok: true, emailed: false };
+    return false;
   }
-
-  return { ok: true, emailed: true };
 }

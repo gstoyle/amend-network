@@ -87,6 +87,15 @@ const ADMIN_ENTRIES: { destination: Destination; allowed: AdminRole[] }[] = [
   },
   {
     destination: {
+      href: "/admin/users/members",
+      label: "Members",
+      iconKey: "account",
+      match: "prefix",
+    },
+    allowed: CONTENT_ADMIN_ROLES,
+  },
+  {
+    destination: {
       href: "/admin/users/pending",
       label: "Pending users",
       iconKey: "account",
